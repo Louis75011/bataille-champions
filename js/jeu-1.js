@@ -1,0 +1,375 @@
+/**
+ * ============================================================================
+ * SYNTHÉTISEUR AUDIO RÉTRO (WEB AUDIO API) - Zéro dépendance externe
+ * ============================================================================
+ */
+class RetroAudio {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    playTone(freq, endFreq, duration, type = 'square', volume = 0.12) {
+        if (this.muted) return;
+        try {
+            this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            if (endFreq !== freq) {
+                osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), this.ctx.currentTime + duration);
+            }
+            gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {
+            // Ignorer les erreurs audio avant interaction utilisateur
+        }
+    }
+
+    jump() { this.playTone(220, 560, 0.16, 'square', 0.1); }
+    bump() { this.playTone(150, 90, 0.11, 'triangle', 0.18); }
+    stun() { this.playTone(320, 640, 0.18, 'square', 0.12); }
+    kick() { this.playTone(480, 180, 0.14, 'sawtooth', 0.14); }
+    pow() {
+        this.playTone(140, 45, 0.45, 'sawtooth', 0.22);
+        setTimeout(() => this.playTone(110, 35, 0.4, 'square', 0.18), 80);
+    }
+    coin() {
+        this.playTone(987.77, 987.77, 0.08, 'square', 0.1);
+        setTimeout(() => this.playTone(1318.51, 1318.51, 0.22, 'square', 0.1), 75);
+    }
+    hurt() {
+        this.playTone(300, 110, 0.25, 'sawtooth', 0.16);
+        setTimeout(() => this.playTone(220, 80, 0.25, 'square', 0.14), 120);
+    }
+    win() {
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((n, idx) => {
+            setTimeout(() => this.playTone(n, n, 0.18, 'square', 0.12), idx * 110);
+        });
+    }
+}
+
+const audio = new RetroAudio();
+// En duel en ligne, l'hôte transmet ses bruitages à l'invité
+['jump', 'bump', 'stun', 'kick', 'pow', 'coin', 'hurt', 'win'].forEach((name) => {
+    const original = audio[name].bind(audio);
+    audio[name] = (...args) => {
+        original(...args);
+        if (onlineRole === 'host' && gameState === 'playing') evQueue.push({ s: name });
+    };
+});
+
+/**
+ * ============================================================================
+ * DONNÉES DE CONFIGURATION : HÉROS, ARÈNES ET ENNEMIS
+ * ============================================================================
+ */
+const HEROES = [
+    {
+        id: 'azur',
+        name: "Chevalier d'Azur",
+        role: 'Équilibré',
+        desc: 'Polyvalent, agile et précis.',
+        primary: '#38bdf8',
+        secondary: '#1d4ed8',
+        visor: '#fde047',
+        speed: 4.3,
+        jumpForce: -11.8,
+        bumpRadius: 46,
+        icon: '🛡️'
+    },
+    {
+        id: 'carmin',
+        name: 'Éclaireur Carmin',
+        role: 'Vitesse & Saut',
+        desc: 'Ultra rapide et bondissant.',
+        primary: '#fb7185',
+        secondary: '#be123c',
+        visor: '#a7f3d0',
+        speed: 5.3,
+        jumpForce: -12.9,
+        bumpRadius: 40,
+        icon: '⚡'
+    },
+    {
+        id: 'ocre',
+        name: "Golem d'Ocre",
+        role: 'Onde Large',
+        desc: 'Frappe les briques sur une zone élargie.',
+        primary: '#fbbf24',
+        secondary: '#b45309',
+        visor: '#38bdf8',
+        speed: 3.7,
+        jumpForce: -11.3,
+        bumpRadius: 78,
+        icon: '🔨'
+    },
+    {
+        id: 'jade',
+        name: 'Mage de Jade',
+        role: 'Agile',
+        desc: 'Vif et souple, frappe moyenne.',
+        primary: '#34d399',
+        secondary: '#047857',
+        visor: '#fef08a',
+        speed: 4.7,
+        jumpForce: -12.2,
+        bumpRadius: 52,
+        icon: '🔮'
+    },
+    {
+        id: 'violet',
+        name: 'Funambule Violet',
+        role: 'Saut géant',
+        desc: 'Bondit très haut, frappe précise.',
+        primary: '#c084fc',
+        secondary: '#6b21a8',
+        visor: '#f0abfc',
+        speed: 4.0,
+        jumpForce: -14.2,
+        bumpRadius: 34,
+        icon: '🌀'
+    },
+    {
+        id: 'argent',
+        name: 'Le Gardien',
+        role: 'Solide',
+        desc: 'Régulier, frappe large.',
+        primary: '#e2e8f0',
+        secondary: '#475569',
+        visor: '#38bdf8',
+        speed: 3.9,
+        jumpForce: -11.6,
+        bumpRadius: 66,
+        icon: '⚔️'
+    },
+    {
+        id: 'archer',
+        name: 'Archer Sylvestre',
+        role: 'Précis',
+        desc: 'Fin tireur : saut sûr, frappe resserrée.',
+        primary: '#86efac',
+        secondary: '#166534',
+        visor: '#fde68a',
+        speed: 4.5,
+        jumpForce: -12.0,
+        bumpRadius: 42,
+        icon: '🏹'
+    }
+];
+
+// Coloris : n'importe quel héros peut porter n'importe quel coloris (le premier garde ses couleurs d'origine)
+const SKINS = [
+    { id: 'origine', name: 'Origine', c: null },
+    { id: 'or', name: 'Or', c: { primary: '#fbbf24', secondary: '#92400e', visor: '#fef3c7' } },
+    { id: 'argent', name: 'Argent', c: { primary: '#e2e8f0', secondary: '#475569', visor: '#38bdf8' } },
+    { id: 'rubis', name: 'Rubis', c: { primary: '#f43f5e', secondary: '#9f1239', visor: '#fecdd3' } },
+    { id: 'emeraude', name: 'Émeraude', c: { primary: '#34d399', secondary: '#065f46', visor: '#d1fae5' } },
+    { id: 'saphir', name: 'Saphir', c: { primary: '#60a5fa', secondary: '#1e3a8a', visor: '#dbeafe' } },
+    { id: 'amethyste', name: 'Améthyste', c: { primary: '#c084fc', secondary: '#581c87', visor: '#f5d0fe' } },
+    { id: 'onyx', name: 'Onyx', c: { primary: '#475569', secondary: '#0f172a', visor: '#f472b6' } }
+];
+function heroLook(hero, skinIdx) {
+    const sk = SKINS[skinIdx | 0];
+    return sk && sk.c ? { ...hero, ...sk.c } : hero;
+}
+
+const LEVELS = [
+    {
+        id: 'egouts',
+        name: '1. Égouts Classiques',
+        badge: 'Standard',
+        desc: 'Adhérence parfaite et disposition classique à 3 étages.',
+        bgTop: '#090d16',
+        bgBottom: '#111827',
+        brickColor: '#2563eb',
+        brickHighlight: '#60a5fa',
+        brickShadow: '#1e3a8a',
+        pipeColor: '#16a34a',
+        pipeHighlight: '#4ade80',
+        friction: 0.82,
+        accel: 0.95,
+        spawnInterval: 290,
+        maxEnemies: 5,
+        platforms: [
+            // Étage supérieur (gauche et droite)
+            { x: 0, y: 170, w: 360, h: 24 },
+            { x: 600, y: 170, w: 360, h: 24 },
+            // Étage intermédiaire (centre et bords)
+            { x: 250, y: 315, w: 460, h: 24 },
+            { x: 0, y: 345, w: 150, h: 24 },
+            { x: 810, y: 345, w: 150, h: 24 },
+            // Étage inférieur
+            { x: 0, y: 470, w: 340, h: 24 },
+            { x: 620, y: 470, w: 340, h: 24 }
+        ]
+    },
+    {
+        id: 'glace',
+        name: '2. Bastion Glacé',
+        badge: 'Glissant',
+        desc: 'Surface gelée avec forte inertie : maîtrisez vos glissades !',
+        bgTop: '#082f49',
+        bgBottom: '#0f172a',
+        brickColor: '#06b6d4',
+        brickHighlight: '#a5f3fc',
+        brickShadow: '#155e75',
+        pipeColor: '#0284c7',
+        pipeHighlight: '#7dd3fc',
+        friction: 0.955,
+        accel: 0.42,
+        spawnInterval: 260,
+        maxEnemies: 6,
+        platforms: [
+            { x: 0, y: 165, w: 380, h: 24 },
+            { x: 580, y: 165, w: 380, h: 24 },
+            { x: 210, y: 315, w: 540, h: 24 },
+            { x: 0, y: 465, w: 370, h: 24 },
+            { x: 590, y: 465, w: 370, h: 24 }
+        ]
+    },
+    {
+        id: 'forge',
+        name: '3. Forge Souterraine',
+        badge: 'Intense',
+        desc: 'Plateformes étroites, vagues rapides et rythme effréné.',
+        bgTop: '#2a0a0a',
+        bgBottom: '#140c0c',
+        brickColor: '#ea580c',
+        brickHighlight: '#fdba74',
+        brickShadow: '#7c2d12',
+        pipeColor: '#b91c1c',
+        pipeHighlight: '#f87171',
+        friction: 0.84,
+        accel: 1.0,
+        spawnInterval: 210,
+        maxEnemies: 7,
+        platforms: [
+            { x: 0, y: 175, w: 310, h: 24 },
+            { x: 650, y: 175, w: 310, h: 24 },
+            { x: 310, y: 295, w: 340, h: 24 },
+            { x: 0, y: 365, w: 190, h: 24 },
+            { x: 770, y: 365, w: 190, h: 24 },
+            { x: 140, y: 485, w: 230, h: 24 },
+            { x: 590, y: 485, w: 230, h: 24 }
+        ]
+    },
+    {
+        id: 'orbite',
+        name: '4. Station Orbitale',
+        badge: 'Apesanteur',
+        desc: 'Gravité réduite : les sauts flottent, les monstres rebondissent haut.',
+        bgTop: '#1e1b4b',
+        bgBottom: '#020617',
+        brickColor: '#c026d3',
+        brickHighlight: '#f0abfc',
+        brickShadow: '#701a75',
+        pipeColor: '#4f46e5',
+        pipeHighlight: '#a5b4fc',
+        friction: 0.9,
+        accel: 0.8,
+        gravity: 0.78,
+        spawnInterval: 270,
+        maxEnemies: 6,
+        platforms: [
+            { x: 0, y: 170, w: 300, h: 24 },
+            { x: 660, y: 170, w: 300, h: 24 },
+            { x: 330, y: 300, w: 300, h: 24 },
+            { x: 0, y: 330, w: 120, h: 24 },
+            { x: 840, y: 330, w: 120, h: 24 },
+            { x: 120, y: 455, w: 220, h: 24 },
+            { x: 620, y: 455, w: 220, h: 24 }
+        ]
+    },
+    {
+        id: 'canopee',
+        name: '5. Canopée Sauvage',
+        badge: 'Vertical',
+        desc: 'Plateformes en escalier, sol accrochant, ascension rapide.',
+        bgTop: '#052e16',
+        bgBottom: '#0a0f0a',
+        brickColor: '#65a30d',
+        brickHighlight: '#bef264',
+        brickShadow: '#365314',
+        pipeColor: '#92400e',
+        pipeHighlight: '#fbbf24',
+        friction: 0.78,
+        accel: 1.05,
+        spawnInterval: 250,
+        maxEnemies: 6,
+        platforms: [
+            { x: 0, y: 175, w: 260, h: 24 },
+            { x: 700, y: 175, w: 260, h: 24 },
+            { x: 380, y: 215, w: 200, h: 24 },
+            { x: 200, y: 290, w: 200, h: 24 },
+            { x: 560, y: 290, w: 200, h: 24 },
+            { x: 0, y: 400, w: 170, h: 24 },
+            { x: 790, y: 400, w: 170, h: 24 },
+            { x: 170, y: 490, w: 180, h: 24 },
+            { x: 610, y: 490, w: 180, h: 24 }
+        ]
+    },
+    {
+        id: 'sables',
+        name: '6. Citadelle des Sables',
+        badge: 'Compact',
+        desc: 'Étages serrés, monstres nombreux : on ne chôme pas.',
+        bgTop: '#422006',
+        bgBottom: '#0c0a04',
+        brickColor: '#ca8a04',
+        brickHighlight: '#fde68a',
+        brickShadow: '#713f12',
+        pipeColor: '#0f766e',
+        pipeHighlight: '#5eead4',
+        friction: 0.84,
+        accel: 1.0,
+        spawnInterval: 200,
+        maxEnemies: 7,
+        platforms: [
+            { x: 0, y: 175, w: 200, h: 24 },
+            { x: 760, y: 175, w: 200, h: 24 },
+            { x: 280, y: 175, w: 400, h: 24 },
+            { x: 120, y: 300, w: 260, h: 24 },
+            { x: 580, y: 300, w: 260, h: 24 },
+            { x: 0, y: 410, w: 120, h: 24 },
+            { x: 840, y: 410, w: 120, h: 24 },
+            { x: 200, y: 480, w: 160, h: 24 },
+            { x: 600, y: 480, w: 160, h: 24 }
+        ]
+    }
+];
+
+// Ambiance du décor (particules du rendu flamboyant), portée par le fond choisi
+const AMBIENTS = { egouts: 'dust', glace: 'snow', forge: 'ember', orbite: 'stars', canopee: 'leaves', sables: 'sand' };
+LEVELS.forEach((l) => { l.ambient = AMBIENTS[l.id] || 'dust'; });
+
+// Le fond (couleurs des briques, des tuyaux, du décor) se choisit indépendamment de la disposition
+const THEME_KEYS = ['bgTop', 'bgBottom', 'brickColor', 'brickHighlight', 'brickShadow', 'pipeColor', 'pipeHighlight', 'ambient'];
+function buildLevel(idx, themeIdx) {
+    const base = LEVELS[idx];
+    if (themeIdx < 0 || !LEVELS[themeIdx] || themeIdx === idx) return base;
+    const out = { ...base };
+    THEME_KEYS.forEach((k) => { out[k] = LEVELS[themeIdx][k]; });
+    return out;
+}
