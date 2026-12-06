@@ -32,6 +32,9 @@
             background: #0f172a;
             max-width: 100%;
             height: auto;
+            aspect-ratio: 3 / 2;
+            width: min(100%, calc((100vh - 150px) * 1.5));
+            width: min(100%, calc((100dvh - 150px) * 1.5));
         }
         .btn-retro {
             transition: all 0.12s cubic-bezier(0.4, 0, 0.2, 1);
@@ -51,6 +54,27 @@
             background: linear-gradient(145deg, rgba(136, 19, 55, 0.65), rgba(15, 23, 42, 0.9)) !important;
             box-shadow: 0 0 20px rgba(244, 63, 94, 0.4);
         }
+        /* Plein écran : le jeu occupe tout l'écran */
+        body.fs { padding: 0; }
+        body.fs header, body.fs .kb-help, body.fs #version { display: none; }
+        body.fs main { max-width: none !important; }
+        body.fs canvas { width: min(100vw, calc(100vh * 1.5)); width: min(100vw, calc(100dvh * 1.5)); border-radius: 0; }
+        /* Commandes tactiles : sur tout appareil tactile, y compris en paysage (superposées au jeu) */
+        #touch-bar { display: none; }
+        .portrait-tip { display: none; }
+        @media (pointer: coarse) {
+            #touch-bar { display: flex; }
+        }
+        @media (pointer: coarse) and (orientation: portrait) {
+            .portrait-tip { display: block; }
+        }
+        @media (pointer: coarse) and (orientation: landscape) {
+            #touch-bar { position: fixed; left: 10px; right: 10px; bottom: 10px; pointer-events: none; z-index: 20; border: 0; padding: 0; }
+            #touch-bar button { pointer-events: auto; opacity: 0.55; height: 64px; }
+            #touch-left, #touch-right { width: 76px; }
+            #touch-jump { width: 120px; }
+            canvas { width: min(100%, calc((100vh - 60px) * 1.5)); width: min(100%, calc((100dvh - 60px) * 1.5)); }
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-between p-2 sm:p-4">
@@ -65,6 +89,8 @@
             <button id="btn-menu-return" class="hidden px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-600 transition">
                 Menu Principal
             </button>
+            <button id="btn-view" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-300 border border-slate-600 transition">🔍 Vue</button>
+            <button id="btn-fullscreen" class="hidden px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-sky-300 border border-slate-600 transition">⛶ Plein écran</button>
             <button id="btn-mute" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-sky-300 border border-slate-600 transition flex items-center gap-1.5">
                 <span id="mute-icon">🔊</span> <span id="mute-label">Son : Activé</span>
             </button>
@@ -141,6 +167,7 @@
                         <span class="text-[11px] bg-slate-800 px-2 py-0.5 rounded text-slate-300">Touches : ZQSD / WASD</span>
                     </div>
                     <div id="p1-hero-list" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+                    <div id="p1-skin-list" class="flex flex-wrap items-center gap-2 mt-3"></div>
                 </div>
 
                 <!-- Joueur 2 / IA -->
@@ -150,6 +177,7 @@
                         <span id="p2-controls-badge" class="text-[11px] bg-slate-800 px-2 py-0.5 rounded text-slate-300">IA Tactique</span>
                     </div>
                     <div id="p2-hero-list" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+                    <div id="p2-skin-list" class="flex flex-wrap items-center gap-2 mt-3"></div>
                 </div>
             </div>
 
@@ -157,6 +185,18 @@
             <div class="mb-6">
                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 text-center">Choix de l'Arène</label>
                 <div id="level-list" class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+                <div class="mt-4">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 text-center mb-2">Fond de l'arène</div>
+                    <div id="theme-list" class="flex flex-wrap justify-center gap-2"></div>
+                </div>
+            </div>
+
+            <!-- Affichage (propre à cet appareil) -->
+            <div class="mb-6 max-w-3xl mx-auto bg-slate-950/60 border border-sky-900/50 rounded-xl p-4">
+                <div class="font-arcade text-xs text-sky-400 mb-3">🖥️ AFFICHAGE (CET APPAREIL)</div>
+                <div id="view-list" class="flex flex-wrap gap-2"></div>
+                <p class="text-[11px] text-slate-500 mt-2">« Arène entière » montre tout le niveau. Les autres vues zooment et suivent le joueur ; « Écran partagé » donne une moitié d'écran à chacun en duel local. En jeu : touche V pour changer de vue, touche F pour le plein écran. Manettes : appuyez sur un bouton pour qu'elles soient détectées.</p>
+                <p id="pad-info" class="text-[11px] text-emerald-300 mt-1 min-h-[1rem]"></p>
             </div>
 
             <!-- Réglages de la partie -->
@@ -168,6 +208,7 @@
                         <button data-preset="detente" class="preset-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-emerald-300 border border-slate-600">Détente</button>
                         <button data-preset="classique" class="preset-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-sky-300 border border-slate-600">Classique</button>
                         <button data-preset="reflexe" class="preset-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-rose-300 border border-slate-600">Réflexe</button>
+                        <button data-preset="arcade" class="preset-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-300 border border-slate-600">Arcade d'antan</button>
                     </div>
                     <div id="settings-list" class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3"></div>
                     <p id="settings-note" class="text-[11px] text-slate-500 mt-3">Réglages mémorisés dans ce navigateur.</p>
@@ -212,14 +253,16 @@
                 </div>
             </div>
 
+            <p class="portrait-tip text-xs text-amber-300 mt-2 text-center">Astuce : tournez le téléphone en paysage, ou choisissez une vue rapprochée (bouton « Vue »).</p>
+
             <!-- Barre d'aide et contrôles tactiles sur mobile/tablette -->
             <div class="w-full max-w-[960px] mt-3 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-xl p-3">
-                <div class="flex flex-wrap items-center gap-4 text-xs text-slate-300">
+                <div class="kb-help flex flex-wrap items-center gap-4 text-xs text-slate-300">
                     <div><span class="font-bold text-sky-400">J1 :</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">Q / A</kbd> Gauche, <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">D</kbd> Droite, <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">Z / W / Espace</kbd> Saut</div>
                     <div id="hud-p2-keys"><span class="font-bold text-rose-400">J2 :</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">←</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">→</kbd> Déplacer, <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">↑ / Entrée</kbd> Saut</div>
                 </div>
                 <!-- Contrôles tactiles J1 pour écrans tactiles -->
-                <div class="flex sm:hidden items-center gap-2 w-full justify-between pt-1 border-t border-slate-800">
+                <div id="touch-bar" class="items-center gap-2 w-full justify-between pt-1 border-t border-slate-800">
                     <div class="flex gap-2">
                         <button id="touch-left" class="w-14 h-12 rounded-xl bg-slate-800 active:bg-sky-600 font-bold text-lg border border-slate-600">◀</button>
                         <button id="touch-right" class="w-14 h-12 rounded-xl bg-slate-800 active:bg-sky-600 font-bold text-lg border border-slate-600">▶</button>
@@ -230,6 +273,8 @@
         </section>
 
     </main>
+
+    <footer id="version" class="text-[10px] text-slate-600 mt-2">Bataille des Champions - version 3.0 (6 décembre 2026)</footer>
 
     <script>
         /**
@@ -387,7 +432,7 @@
             },
             {
                 id: 'argent',
-                name: "Gardien d'Argent",
+                name: 'Le Gardien',
                 role: 'Solide',
                 desc: 'Régulier, frappe large.',
                 primary: '#e2e8f0',
@@ -397,8 +442,37 @@
                 jumpForce: -11.6,
                 bumpRadius: 66,
                 icon: '⚔️'
+            },
+            {
+                id: 'archer',
+                name: 'Archer Sylvestre',
+                role: 'Précis',
+                desc: 'Fin tireur : saut sûr, frappe resserrée.',
+                primary: '#86efac',
+                secondary: '#166534',
+                visor: '#fde68a',
+                speed: 4.5,
+                jumpForce: -12.0,
+                bumpRadius: 42,
+                icon: '🏹'
             }
         ];
+
+        // Coloris : n'importe quel héros peut porter n'importe quel coloris (le premier garde ses couleurs d'origine)
+        const SKINS = [
+            { id: 'origine', name: 'Origine', c: null },
+            { id: 'or', name: 'Or', c: { primary: '#fbbf24', secondary: '#92400e', visor: '#fef3c7' } },
+            { id: 'argent', name: 'Argent', c: { primary: '#e2e8f0', secondary: '#475569', visor: '#38bdf8' } },
+            { id: 'rubis', name: 'Rubis', c: { primary: '#f43f5e', secondary: '#9f1239', visor: '#fecdd3' } },
+            { id: 'emeraude', name: 'Émeraude', c: { primary: '#34d399', secondary: '#065f46', visor: '#d1fae5' } },
+            { id: 'saphir', name: 'Saphir', c: { primary: '#60a5fa', secondary: '#1e3a8a', visor: '#dbeafe' } },
+            { id: 'amethyste', name: 'Améthyste', c: { primary: '#c084fc', secondary: '#581c87', visor: '#f5d0fe' } },
+            { id: 'onyx', name: 'Onyx', c: { primary: '#475569', secondary: '#0f172a', visor: '#f472b6' } }
+        ];
+        function heroLook(hero, skinIdx) {
+            const sk = SKINS[skinIdx | 0];
+            return sk && sk.c ? { ...hero, ...sk.c } : hero;
+        }
 
         const LEVELS = [
             {
@@ -565,6 +639,16 @@
             }
         ];
 
+        // Le fond (couleurs des briques, des tuyaux, du décor) se choisit indépendamment de la disposition
+        const THEME_KEYS = ['bgTop', 'bgBottom', 'brickColor', 'brickHighlight', 'brickShadow', 'pipeColor', 'pipeHighlight'];
+        function buildLevel(idx, themeIdx) {
+            const base = LEVELS[idx];
+            if (themeIdx < 0 || !LEVELS[themeIdx] || themeIdx === idx) return base;
+            const out = { ...base };
+            THEME_KEYS.forEach((k) => { out[k] = LEVELS[themeIdx][k]; });
+            return out;
+        }
+
         /**
          * ============================================================================
          * RÉGLAGES DE LA PARTIE (vitesses, vies, score...) - mémorisés dans le navigateur
@@ -584,6 +668,12 @@
                 hearts: 5, target: 5, stun: 7, pow: 4, invuln: 3, aiLevel: 1
             },
             classique: { ...DEFAULT_SETTINGS },
+            arcade: {
+                playerSpeed: 0.95, jumpPower: 1, gravity: 1.1,
+                monsterSpeed: 1, monsterMax: 1, spawnRate: 1,
+                coinRate: 0.6, coinLife: 1,
+                hearts: 3, target: 5, stun: 6, pow: 3, invuln: 2, aiLevel: 2
+            },
             reflexe: {
                 playerSpeed: 1.25, jumpPower: 1.05, gravity: 1.2,
                 monsterSpeed: 1.5, monsterMax: 1.5, spawnRate: 1.8,
@@ -630,6 +720,26 @@
         }
         let S = loadSettings();
 
+        // Affichage : propre à chaque appareil, jamais synchronisé en duel en ligne
+        const DISPLAY_KEY = 'bataille-champions-affichage-v1';
+        const VIEWS = [
+            { id: 'full', label: 'Arène entière', short: 'Entière', zoom: 1 },
+            { id: 'near', label: 'Rapprochée ×1,5', short: 'Rapprochée', zoom: 1.5 },
+            { id: 'close', label: 'Très proche ×2', short: 'Très proche', zoom: 2 },
+            { id: 'split', label: 'Écran partagé (duel local)', short: 'Partagée', zoom: 1.5 }
+        ];
+        function loadDisplay() {
+            try {
+                const o = JSON.parse(localStorage.getItem(DISPLAY_KEY) || 'null');
+                if (o && VIEWS.some((v) => v.id === o.view)) return { view: o.view };
+            } catch (e) { /* stockage indisponible */ }
+            return { view: 'full' };
+        }
+        function saveDisplay() {
+            try { localStorage.setItem(DISPLAY_KEY, JSON.stringify(DISP)); } catch (e) { /* ignoré */ }
+        }
+        let DISP = loadDisplay();
+
         function fmtSetting(d, v) {
             if (d.kind === 'x') return '×' + (Math.round(v * 100) / 100);
             if (d.kind === 's') return (Math.round(v * 10) / 10) + ' s';
@@ -657,6 +767,9 @@
         let p2HeroIndex = 1;
         let selectedLevelIndex = 0; // -1 = arène au hasard
         let currentLevelIndex = 0;
+        let p1Skin = 0;
+        let p2Skin = 0;
+        let selectedThemeIndex = -1; // -1 = fond d'origine de l'arène, -2 = au hasard
 
         const MODE_ON = {
             ai: 'border-sky-400 bg-sky-950/70',
@@ -684,6 +797,46 @@
                 onPick(idx);
             };
             return card;
+        }
+
+        function renderSkinRow(id, heroIdx, current, locked, onPick) {
+            const row = document.getElementById(id);
+            row.innerHTML = '<span class="text-[11px] text-slate-400 mr-1">Coloris :</span>';
+            SKINS.forEach((sk, i) => {
+                const look = heroLook(HEROES[heroIdx], i);
+                const b = document.createElement('button');
+                b.title = sk.name;
+                b.setAttribute('aria-label', 'Coloris ' + sk.name);
+                b.className = `w-7 h-7 rounded-full border-2 ${i === current ? 'border-white scale-110' : 'border-slate-700'} ${locked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`;
+                b.style.background = `linear-gradient(135deg, ${look.primary} 55%, ${look.secondary} 55%)`;
+                b.onclick = () => {
+                    if (locked) return;
+                    audio.coin();
+                    onPick(i);
+                };
+                row.appendChild(b);
+            });
+        }
+
+        function renderThemeRow(locked) {
+            const row = document.getElementById('theme-list');
+            row.innerHTML = '';
+            const chips = [[-1, "D'origine"], ...LEVELS.map((l, i) => [i, l.name.replace(/^\d+\.\s*/, '')]), [-2, '🎲 Au hasard']];
+            chips.forEach(([idx, label]) => {
+                const b = document.createElement('button');
+                const on = idx === selectedThemeIndex;
+                b.className = `px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                    on ? 'border-amber-400 bg-amber-950/40 text-amber-200' : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-500'
+                } ${locked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`;
+                b.textContent = label;
+                b.onclick = () => {
+                    if (locked) return;
+                    selectedThemeIndex = idx;
+                    audio.bump();
+                    renderSetupUI();
+                };
+                row.appendChild(b);
+            });
         }
 
         function renderSetupUI() {
@@ -727,9 +880,16 @@
             HEROES.forEach((hero, idx) => {
                 p2Container.appendChild(heroCard(hero, idx, idx === p2HeroIndex, 'card-selected-p2', 'text-rose-300', host, (i) => {
                     p2HeroIndex = i;
-                    if (guest) net.send({ t: 'hero', i });
+                    if (guest) net.send({ t: 'hero', i, k: p2Skin });
                     renderSetupUI();
                 }));
+            });
+
+            renderSkinRow('p1-skin-list', p1HeroIndex, p1Skin, guest, (i) => { p1Skin = i; renderSetupUI(); });
+            renderSkinRow('p2-skin-list', p2HeroIndex, p2Skin, host, (i) => {
+                p2Skin = i;
+                if (guest) net.send({ t: 'hero', i: p2HeroIndex, k: p2Skin });
+                renderSetupUI();
             });
 
             // Arènes (plus une carte « Au hasard »)
@@ -760,6 +920,7 @@
             };
             LEVELS.forEach((lvl, idx) => levelCard(idx, lvl.name, lvl.badge, lvl.desc));
             levelCard(-1, '🎲 Au hasard', 'Surprise', 'Une arène tirée au sort à chaque manche.');
+            renderThemeRow(guest);
 
             // Bouton de lancement
             const startBtn = document.getElementById('btn-start-match');
@@ -904,12 +1065,13 @@
         /**
          * Création d'un joueur
          */
-        function createPlayer(id, heroIndex, startX, facing) {
+        function createPlayer(id, heroIndex, startX, facing, skin = 0) {
             const hero = HEROES[heroIndex];
             return {
                 id,
                 name: id === 1 ? 'J1' : (selectedMode === 'ai' ? 'IA' : 'J2'),
                 hero,
+                skin,
                 x: startX,
                 y: FLOOR_Y - 42,
                 w: 32,
@@ -940,14 +1102,19 @@
             if (onlineRole === 'guest') return;
             audio.init();
             currentLevelIndex = selectedLevelIndex < 0 ? Math.floor(Math.random() * LEVELS.length) : selectedLevelIndex;
-            currentLevel = LEVELS[currentLevelIndex];
+            const themeIdx = selectedThemeIndex === -2 ? Math.floor(Math.random() * LEVELS.length) : selectedThemeIndex;
+            currentLevel = buildLevel(currentLevelIndex, themeIdx);
+            // Deux héros identiques de même coloris : le joueur 2 change de coloris
+            const k1 = p1Skin;
+            let k2 = p2Skin;
+            if (p1HeroIndex === p2HeroIndex && k1 === k2) k2 = (k1 + 1) % SKINS.length;
             GRAVITY = 0.52 * S.gravity * (currentLevel.gravity || 1);
             TARGET_SCORE = S.target;
             evQueue = [];
             remoteInput = { left: false, right: false, jump: false };
             players = [
-                createPlayer(1, p1HeroIndex, 220, 1),
-                createPlayer(2, p2HeroIndex, W - 252, -1)
+                createPlayer(1, p1HeroIndex, 220, 1, k1),
+                createPlayer(2, p2HeroIndex, W - 252, -1, k2)
             ];
             enemies = [];
             coins = [];
@@ -984,7 +1151,7 @@
             spawnEnemy(-1);
 
             if (onlineRole === 'host') {
-                net.send({ t: 'start', lv: currentLevelIndex, h1: p1HeroIndex, h2: p2HeroIndex, S });
+                net.send({ t: 'start', lv: currentLevelIndex, th: themeIdx, h1: p1HeroIndex, h2: p2HeroIndex, k1, k2, S });
             }
 
             if (animationFrameId) cancelAnimationFrame(animationFrameId);
@@ -1343,13 +1510,15 @@
                     wantJump = remoteInput.jump;
                 } else if (p.id === 1) {
                     const arrows = selectedMode === 'online';
-                    moveLeft = keys['KeyA'] || keys['KeyQ'] || (arrows && keys['ArrowLeft']);
-                    moveRight = keys['KeyD'] || (arrows && keys['ArrowRight']);
-                    wantJump = keys['KeyW'] || keys['KeyZ'] || keys['Space'] || (arrows && (keys['ArrowUp'] || keys['Enter']));
+                    const pd = padNow[0];
+                    moveLeft = keys['KeyA'] || keys['KeyQ'] || (arrows && keys['ArrowLeft']) || !!(pd && pd.l);
+                    moveRight = keys['KeyD'] || (arrows && keys['ArrowRight']) || !!(pd && pd.r);
+                    wantJump = keys['KeyW'] || keys['KeyZ'] || keys['Space'] || (arrows && (keys['ArrowUp'] || keys['Enter'])) || !!(pd && pd.j);
                 } else {
-                    moveLeft = keys['ArrowLeft'];
-                    moveRight = keys['ArrowRight'];
-                    wantJump = keys['ArrowUp'] || keys['Enter'];
+                    const pd = padNow[1];
+                    moveLeft = keys['ArrowLeft'] || !!(pd && pd.l);
+                    moveRight = keys['ArrowRight'] || !!(pd && pd.r);
+                    wantJump = keys['ArrowUp'] || keys['Enter'] || !!(pd && pd.j);
                 }
 
                 // Accélération horizontale et friction (adaptée à l'arène, ex: glace)
@@ -1731,24 +1900,25 @@
             ctx.scale(p.facing, 1);
 
             const walkOffset = p.onGround ? Math.sin(p.animFrame) * 3 : -2;
+            const look = heroLook(p.hero, p.skin);
 
             // Cape / Aura arrière
-            ctx.fillStyle = p.hero.secondary;
+            ctx.fillStyle = look.secondary;
             ctx.fillRect(-14, -10, 8, 22);
 
             // Corps / Armure
-            ctx.fillStyle = p.hero.primary;
+            ctx.fillStyle = look.primary;
             ctx.fillRect(-11, -8, 22, 20);
 
             // Casque
-            ctx.fillStyle = p.hero.primary;
+            ctx.fillStyle = look.primary;
             ctx.fillRect(-12, -21, 24, 14);
             // Cimier
-            ctx.fillStyle = p.hero.visor;
+            ctx.fillStyle = look.visor;
             ctx.fillRect(-4, -25, 10, 4);
 
             // Visière lumineuse
-            ctx.fillStyle = p.hero.visor;
+            ctx.fillStyle = look.visor;
             ctx.fillRect(2, -16, 10, 5);
 
             // Bottes animées
@@ -1903,6 +2073,83 @@
         }
 
         /**
+         * Caméra : vue entière, zoom qui suit le joueur local, ou écran partagé (duel local à deux)
+         */
+        function currentView() {
+            return VIEWS.find((v) => v.id === DISP.view) || VIEWS[0];
+        }
+        function followedPlayers() {
+            if (onlineRole === 'guest') return [players[1]];
+            if (onlineRole === 'host' || selectedMode === 'ai') return [players[0]];
+            return players;
+        }
+        function drawWorld() {
+            drawBackgroundAndArena();
+            drawCoinsAndFX();
+            drawEnemies();
+            players.forEach(drawHero);
+        }
+        function drawViewport(x0, y0, vw, vh, fx, fy, zoom, shakeX, shakeY) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x0, y0, vw, vh);
+            ctx.clip();
+            const halfW = vw / zoom / 2;
+            const halfH = vh / zoom / 2;
+            const cx = Math.min(W - halfW, Math.max(halfW, fx));
+            const cy = Math.min(H - halfH, Math.max(halfH, fy));
+            ctx.translate(x0 + vw / 2 + shakeX, y0 + vh / 2 + shakeY);
+            ctx.scale(zoom, zoom);
+            ctx.translate(-cx, -cy);
+            drawWorld();
+            ctx.restore();
+        }
+        function renderFrame() {
+            const view = currentView();
+            const sx = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+            const sy = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+            if (view.id === 'full' || !players.length) {
+                ctx.save();
+                ctx.translate(sx, sy);
+                drawWorld();
+                drawHUD();
+                ctx.restore();
+                return;
+            }
+            const split = view.id === 'split' && selectedMode === '2p' && !onlineRole && players.length === 2;
+            if (split) {
+                // Côte à côte en paysage, l'un au-dessus de l'autre en portrait
+                const side = window.innerWidth >= window.innerHeight;
+                const z = Math.max(1, view.zoom);
+                players.forEach((p, i) => {
+                    const fx = p.x + p.w / 2;
+                    const fy = p.y + p.h / 2;
+                    if (side) drawViewport(i * (W / 2), 0, W / 2, H, fx, fy, z, sx, sy);
+                    else drawViewport(0, i * (H / 2), W, H / 2, fx, fy, z, sx, sy);
+                });
+                ctx.fillStyle = '#0b0f19';
+                if (side) ctx.fillRect(W / 2 - 2, 0, 4, H);
+                else ctx.fillRect(0, H / 2 - 2, W, 4);
+            } else {
+                const group = followedPlayers().filter(Boolean);
+                if (!group.length) return;
+                const fx = group.reduce((a, p) => a + p.x + p.w / 2, 0) / group.length;
+                const fy = group.reduce((a, p) => a + p.y + p.h / 2, 0) / group.length;
+                let z = view.zoom;
+                if (group.length > 1) {
+                    // Deux joueurs suivis : on dézoome tant qu'ils sont éloignés
+                    const xs = group.map((p) => p.x);
+                    const ys = group.map((p) => p.y);
+                    const spanX = Math.max(...xs) - Math.min(...xs);
+                    const spanY = Math.max(...ys) - Math.min(...ys);
+                    z = Math.max(1, Math.min(z, W / (spanX + 320), H / (spanY + 260)));
+                }
+                drawViewport(0, 0, W, H, fx, fy, z, sx, sy);
+            }
+            drawHUD();
+        }
+
+        /**
          * Boucle principale de jeu : simulation à pas fixe (60 pas par seconde) quel que soit
          * le taux de rafraîchissement de l'écran, puis rendu.
          */
@@ -1911,6 +2158,7 @@
         const STEP_MS = 1000 / 60;
 
         function stepSim() {
+            pollPads();
             if (onlineRole === 'guest') {
                 // L'invité ne simule rien : il envoie ses touches et affiche l'état reçu
                 if (gameState === 'playing') sendGuestInput();
@@ -1948,21 +2196,7 @@
             }
             if (steps === 5) accMs = 0;
 
-            // Rendu
-            ctx.save();
-            if (screenShake > 0) {
-                const dx = (Math.random() - 0.5) * screenShake;
-                const dy = (Math.random() - 0.5) * screenShake;
-                ctx.translate(dx, dy);
-            }
-
-            drawBackgroundAndArena();
-            drawCoinsAndFX();
-            drawEnemies();
-            players.forEach(drawHero);
-            drawHUD();
-
-            ctx.restore();
+            renderFrame();
 
             animationFrameId = requestAnimationFrame(gameLoop);
         }
@@ -2000,6 +2234,110 @@
             document.getElementById('mute-icon').textContent = isMuted ? '🔇' : '🔊';
             document.getElementById('mute-label').textContent = isMuted ? 'Son : Coupé' : 'Son : Activé';
         };
+
+        /**
+         * ============================================================================
+         * AFFICHAGE, PLEIN ÉCRAN ET MANETTES
+         * ============================================================================
+         */
+        // Manettes : la première pour le joueur 1, la seconde pour le joueur 2 (duel local)
+        let padNow = [null, null];
+        function listPads() {
+            return navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+        }
+        function readPad(i) {
+            const g = listPads()[i];
+            if (!g) return null;
+            const ax = g.axes && g.axes.length ? g.axes[0] : 0;
+            const down = (n) => !!(g.buttons[n] && g.buttons[n].pressed);
+            return {
+                l: ax < -0.4 || down(14),
+                r: ax > 0.4 || down(15),
+                j: down(0) || down(1) || down(2) || down(3) || down(12),
+                start: down(9)
+            };
+        }
+        function pollPads() {
+            padNow = [readPad(0), readPad(1)];
+        }
+        function updatePadInfo() {
+            const el = document.getElementById('pad-info');
+            if (!el) return;
+            const n = listPads().length;
+            el.textContent = n === 0 ? '' : (n === 1
+                ? '🎮 1 manette détectée : joueur 1. Start lance la partie.'
+                : '🎮 2 manettes détectées : une par joueur en duel local. Start lance la partie.');
+        }
+        window.addEventListener('gamepadconnected', updatePadInfo);
+        window.addEventListener('gamepaddisconnected', updatePadInfo);
+
+        // La touche Start d'une manette lance la partie (menu) ou la relance (fin de partie)
+        let padWasStart = false;
+        setInterval(() => {
+            const start = listPads().some((g) => g.buttons[9] && g.buttons[9].pressed);
+            if (start && !padWasStart) {
+                const setupVisible = !document.getElementById('setup-screen').classList.contains('hidden');
+                const btn = document.getElementById(setupVisible ? 'btn-start-match' : (gameState === 'gameover' ? 'btn-rematch' : ''));
+                if (btn && !btn.classList.contains('hidden')) btn.click();
+            }
+            padWasStart = start;
+            updatePadInfo();
+        }, 120);
+
+        // Plein écran
+        function canFullscreen() {
+            return !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+        }
+        function toggleFullscreen() {
+            if (!canFullscreen()) return;
+            if (document.fullscreenElement) document.exitFullscreen();
+            else document.documentElement.requestFullscreen().catch(() => { /* refusé par le navigateur */ });
+        }
+        document.addEventListener('fullscreenchange', () => {
+            document.body.classList.toggle('fs', !!document.fullscreenElement);
+        });
+
+        // Vue (zoom / caméra)
+        function renderViewUI() {
+            const list = document.getElementById('view-list');
+            list.innerHTML = '';
+            VIEWS.forEach((v) => {
+                const b = document.createElement('button');
+                const on = v.id === DISP.view;
+                b.className = `px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                    on ? 'border-sky-400 bg-sky-950/60 text-sky-200' : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-500'
+                }`;
+                b.textContent = v.label;
+                b.onclick = () => {
+                    DISP.view = v.id;
+                    saveDisplay();
+                    renderViewUI();
+                    audio.bump();
+                };
+                list.appendChild(b);
+            });
+            document.getElementById('btn-view').textContent = '🔍 Vue : ' + currentView().short;
+        }
+        function cycleView() {
+            const i = VIEWS.findIndex((v) => v.id === DISP.view);
+            DISP.view = VIEWS[(i + 1) % VIEWS.length].id;
+            saveDisplay();
+            renderViewUI();
+        }
+
+        document.getElementById('btn-view').onclick = cycleView;
+        document.getElementById('btn-fullscreen').onclick = toggleFullscreen;
+        if (canFullscreen()) document.getElementById('btn-fullscreen').classList.remove('hidden');
+        // Évite qu'une pression sur Espace réactive le dernier bouton cliqué
+        ['btn-mute', 'btn-view', 'btn-fullscreen', 'btn-menu-return'].forEach((id) => {
+            document.getElementById(id).addEventListener('click', (e) => e.currentTarget.blur());
+        });
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+            if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+            if (e.code === 'KeyF') toggleFullscreen();
+            else if (e.code === 'KeyV') cycleView();
+        });
 
         /**
          * ============================================================================
@@ -2044,6 +2382,7 @@
             return c;
         }
         const clampHero = (v) => Math.max(0, Math.min(HEROES.length - 1, (Number(v) | 0)));
+        const clampSkin = (v) => Math.max(0, Math.min(SKINS.length - 1, (Number(v) | 0)));
 
         function leaveOnline() {
             if (net.conn) { try { net.conn.close(); } catch (e) { /* déjà fermé */ } }
@@ -2058,7 +2397,7 @@
 
         function syncCfg() {
             if (onlineRole !== 'host' || !net.ready()) return;
-            net.send({ t: 'cfg', p1: p1HeroIndex, lvl: selectedLevelIndex, S });
+            net.send({ t: 'cfg', p1: p1HeroIndex, k1: p1Skin, th: selectedThemeIndex, lvl: selectedLevelIndex, S });
         }
 
         async function hostOnline() {
@@ -2144,7 +2483,7 @@
                     syncCfg();
                 } else {
                     setOnlineStatus("Connecté à l'hôte. Choisissez votre héros ; l'hôte lance la partie.");
-                    net.send({ t: 'hero', i: p2HeroIndex });
+                    net.send({ t: 'hero', i: p2HeroIndex, k: p2Skin });
                 }
                 renderSetupUI();
             };
@@ -2173,11 +2512,13 @@
         function handleNetMessage(m) {
             if (!m || typeof m !== 'object') return;
             if (onlineRole === 'host') {
-                if (m.t === 'hero') { p2HeroIndex = clampHero(m.i); renderSetupUI(); }
+                if (m.t === 'hero') { p2HeroIndex = clampHero(m.i); p2Skin = clampSkin(m.k); renderSetupUI(); }
                 else if (m.t === 'i') { remoteInput = { left: !!m.l, right: !!m.r, jump: !!m.j }; }
             } else if (onlineRole === 'guest') {
                 if (m.t === 'cfg') {
                     p1HeroIndex = clampHero(m.p1);
+                    p1Skin = clampSkin(m.k1);
+                    selectedThemeIndex = Math.max(-2, Math.min(LEVELS.length - 1, (Number(m.th) | 0)));
                     selectedLevelIndex = Math.max(-1, Math.min(LEVELS.length - 1, (Number(m.lvl) | 0)));
                     S = sanitizeSettings(m.S);
                     renderSetupUI();
@@ -2214,11 +2555,14 @@
             audio.init();
             S = sanitizeSettings(m.S);
             currentLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, (Number(m.lv) | 0)));
-            currentLevel = LEVELS[currentLevelIndex];
+            currentLevel = buildLevel(currentLevelIndex, Math.max(-1, Math.min(LEVELS.length - 1, (Number(m.th) | 0))));
             p1HeroIndex = clampHero(m.h1);
             p2HeroIndex = clampHero(m.h2);
             TARGET_SCORE = S.target;
-            players = [createPlayer(1, p1HeroIndex, 220, 1), createPlayer(2, p2HeroIndex, W - 252, -1)];
+            players = [
+                createPlayer(1, p1HeroIndex, 220, 1, clampSkin(m.k1)),
+                createPlayer(2, p2HeroIndex, W - 252, -1, clampSkin(m.k2))
+            ];
             enemies = [];
             coins = [];
             particles = [];
@@ -2280,9 +2624,10 @@
         }
 
         function sendGuestInput() {
-            const l = !!(keys['KeyA'] || keys['KeyQ'] || keys['ArrowLeft']);
-            const r = !!(keys['KeyD'] || keys['ArrowRight']);
-            const j = !!(keys['KeyW'] || keys['KeyZ'] || keys['Space'] || keys['ArrowUp'] || keys['Enter']);
+            const pd = padNow[0];
+            const l = !!(keys['KeyA'] || keys['KeyQ'] || keys['ArrowLeft'] || (pd && pd.l));
+            const r = !!(keys['KeyD'] || keys['ArrowRight'] || (pd && pd.r));
+            const j = !!(keys['KeyW'] || keys['KeyZ'] || keys['Space'] || keys['ArrowUp'] || keys['Enter'] || (pd && pd.j));
             const sig = `${l ? 1 : 0}${r ? 1 : 0}${j ? 1 : 0}`;
             if (sig !== lastSentInput || ++inputBeat >= 20) {
                 net.send({ t: 'i', l, r, j });
@@ -2327,6 +2672,8 @@
         // Initialisation au chargement
         window.onload = () => {
             renderSettingsUI();
+            renderViewUI();
+            updatePadInfo();
             renderSetupUI();
             const joinCode = new URLSearchParams(location.search).get('join');
             if (joinCode) {
