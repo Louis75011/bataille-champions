@@ -15,11 +15,13 @@ Frappez le dessous des plateformes pour renverser les monstres, puis poussez-les
 - Bruitages synthétisés en direct (Web Audio API), sans aucun fichier audio.
 - Contrôles tactiles sur téléphone, en portrait comme en paysage.
 - **Affichage** réglable (propre à chaque appareil) : arène entière (par défaut), vue rapprochée ×1,5, très proche ×2, ou **écran partagé** en duel local. Touche `V` pour changer de vue, touche `F` (ou bouton) pour le plein écran.
-- **Manettes** (Gamepad API) : première manette = joueur 1, seconde = joueur 2, côte à côte sur le même écran. Croix ou stick pour se déplacer, A/B/X/Y pour sauter, Start pour lancer ou relancer.
+- **Rendu graphique** à trois niveaux (propre à chaque appareil, touche `G` ou bouton « Rendu ») : **Années 90** (sobre, le rendu d'origine), **Poussé** (halos, accessoires des héros comme la baguette lumineuse du Mage de Jade, étoiles des monstres étourdis, traînées de glisse) et **Flamboyant** (cheveux de flamme de l'Éclaireur Carmin, étincelles, décor animé propre à chaque arène, vignettage). Ce n'est pas de la 3D : le même jeu en deux dimensions, plus ou moins paré.
+- **Intro** au démarrage (deux signatures animées), qui se passe d'une touche, d'un clic, d'un toucher ou d'un bouton de manette, et se désactive dans le menu (case « Afficher l'intro au démarrage »).
+- **Manettes** (Gamepad API) : première manette = joueur 1, seconde = joueur 2, côte à côte sur le même écran. Croix ou stick pour se déplacer, A/B/X/Y pour sauter, Start pour lancer ou relancer. Dans les menus, la croix (ou le stick) déplace la sélection et A valide ; au clavier, les flèches et Entrée font de même.
 
 ## Réglages de la partie
 
-Le panneau « Réglages de la partie » du menu permet de paramétrer : vitesse des personnages, puissance de saut, gravité, vitesse et nombre des monstres, fréquence des monstres et des pièces, durée de vie des pièces, nombre de vies, points pour gagner, durée d'étourdissement, charges du bloc POW, invulnérabilité après blessure, niveau de l'IA. Quatre préréglages : **Détente**, **Classique**, **Réflexe** et **Arcade d'antan** (déplacement et saut plus lourds, pièces rares, jeu plus posé). Les réglages sont mémorisés dans le navigateur.
+Le menu propose d'abord des **réglages rapides** (préréglages et six curseurs : vitesse du jeu, vitesse des personnages, puissance de saut, vies, points pour gagner, niveau de l'IA), puis, dans « Réglages avancés », tous les curseurs : **vitesse du jeu** (de ×0,8 à ×2,5, ×1 étant le rythme d'origine), vitesse des personnages, puissance de saut, gravité, vitesse et nombre des monstres, fréquence des monstres et des pièces, durée de vie des pièces, nombre de vies, points pour gagner, durée d'étourdissement, charges du bloc POW, invulnérabilité après blessure, niveau de l'IA. Quatre préréglages : **Arcade d'antan** (déplacement et saut plus lourds, pièces rares, jeu plus posé ; c'est le standard au premier lancement, proche du jeu d'origine), **Détente**, **Classique** et **Réflexe**. Les réglages sont mémorisés dans le navigateur ; en duel en ligne, ceux de l'hôte s'appliquent aux deux joueurs.
 
 ## Duel en ligne
 
@@ -38,6 +40,10 @@ Clavier :
 |---|---|---|---|
 | Joueur 1 | Q ou A | D | Z, W ou Espace |
 | Joueur 2 | ← | → | ↑ ou Entrée |
+
+Le menu affiche aussi les commandes **selon l'appareil** : clavier, manette, tactile, avec le nombre de manettes détectées.
+
+Manette et Steam Deck : le jeu lit la manette standard du navigateur. Sur Steam Deck, passer par le modèle de commandes « Manette » de Steam, ou « Clavier WASD » (Z/Q/D et Espace) en mode ordinateur.
 
 ## Installer comme une application
 
@@ -63,14 +69,15 @@ Le service worker exige `http://localhost` ou HTTPS : ouvrir le fichier directem
 ## Structure
 
 ```
-index.html              le jeu (HTML, CSS, JavaScript, Canvas 2D)
+index.html              la page (HTML et CSS) : menu, intro, écran de jeu
+js/jeu-1.js ... jeu-5.js  le jeu en cinq morceaux chargés dans l'ordre (audio, données, réglages, moteur, rendu, entrées, duel en ligne)
 manifest.webmanifest    métadonnées d'installation
 sw.js                   service worker (mode hors ligne)
 icons/                  icônes de l'application
 vercel.json             en-têtes et réglages d'hébergement
 ```
 
-Les données du jeu (héros, coloris, arènes) sont regroupées en tête du script : `HEROES`, `SKINS` et `LEVELS` ; les réglages sont décrits par `DEFAULT_SETTINGS`, `PRESETS` et `SETTING_DEFS`. Ajouter un héros ou une arène revient à ajouter un objet à l'un de ces tableaux.
+Les données du jeu (héros, coloris, arènes) sont regroupées dans `js/jeu-1.js` : `HEROES`, `SKINS` et `LEVELS` ; les réglages sont décrits par `DEFAULT_SETTINGS`, `PRESETS` et `SETTING_DEFS`. Ajouter un héros ou une arène revient à ajouter un objet à l'un de ces tableaux.
 
 ## Déploiement
 
