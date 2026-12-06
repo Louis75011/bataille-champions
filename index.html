@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bataille des Champions - Mode Versus Arcade</title>
-    <meta name="description" content="Jeu d'arcade 16 bits en duel, jouable dans le navigateur : 1 joueur contre l'IA ou 2 joueurs sur le même clavier.">
+    <meta name="description" content="Jeu d'arcade 16 bits en duel, jouable dans le navigateur : 1 joueur contre l'IA, 2 joueurs sur le même clavier ou duel en ligne à distance.">
     <meta name="theme-color" content="#0b0f19">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -84,7 +84,7 @@
             <!-- Choix du Mode de Jeu -->
             <div class="mb-6">
                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 text-center">Mode de jeu</label>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl mx-auto">
                     <button id="mode-ai" class="btn-retro p-3 rounded-xl border-2 border-sky-400 bg-sky-950/60 text-left flex items-center justify-between">
                         <div>
                             <div class="font-bold text-sm text-white">1 Joueur vs IA</div>
@@ -99,7 +99,37 @@
                         </div>
                         <span class="text-xl">🎮</span>
                     </button>
+                    <button id="mode-online" class="btn-retro p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 text-left flex items-center justify-between hover:border-slate-500">
+                        <div>
+                            <div class="font-bold text-sm text-white">Duel en ligne</div>
+                            <div class="text-xs text-slate-400">À distance, avec un code à partager</div>
+                        </div>
+                        <span class="text-xl">🌐</span>
+                    </button>
                 </div>
+            </div>
+
+            <!-- Panneau du duel en ligne -->
+            <div id="online-panel" class="hidden mb-6 max-w-3xl mx-auto bg-slate-950/60 border border-emerald-900/60 rounded-xl p-4">
+                <div class="font-arcade text-xs text-emerald-400 mb-3">DUEL EN LIGNE</div>
+                <div id="online-choice" class="flex flex-col sm:flex-row gap-3 items-stretch">
+                    <button id="btn-online-host" class="btn-retro px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm">Créer une partie</button>
+                    <div class="flex gap-2 flex-1">
+                        <input id="online-code-input" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters"
+                               class="w-28 px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-white font-arcade text-sm uppercase tracking-widest text-center">
+                        <button id="btn-online-join" class="btn-retro flex-1 px-4 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm">Rejoindre</button>
+                    </div>
+                </div>
+                <div id="online-lobby" class="hidden">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <div class="text-xs text-slate-400">Code de la partie</div>
+                        <div id="online-code" class="font-arcade text-xl text-amber-400 tracking-widest">-----</div>
+                        <button id="btn-online-copy" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-600">Copier le lien</button>
+                        <button id="btn-online-leave" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900 text-xs font-semibold text-rose-300 border border-slate-600">Quitter</button>
+                    </div>
+                </div>
+                <p id="online-status" class="text-xs text-slate-300 mt-3 min-h-[1rem]"></p>
+                <p class="text-[11px] text-slate-500 mt-2">L'hôte (joueur 1, à gauche) choisit l'arène et les réglages ; l'invité (joueur 2, à droite) choisit son héros. Liaison directe entre navigateurs (WebRTC) ; un courtier public ne sert qu'à la mise en relation.</p>
             </div>
 
             <!-- Sélection des Héros (J1 & J2) -->
@@ -126,16 +156,32 @@
             <!-- Sélection de l'Arène -->
             <div class="mb-6">
                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 text-center">Choix de l'Arène</label>
-                <div id="level-list" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+                <div id="level-list" class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
             </div>
+
+            <!-- Réglages de la partie -->
+            <details id="settings-panel" class="mb-6 max-w-3xl mx-auto bg-slate-950/60 border border-amber-900/50 rounded-xl p-4">
+                <summary class="cursor-pointer font-arcade text-xs text-amber-400 select-none">⚙️ RÉGLAGES DE LA PARTIE</summary>
+                <div class="mt-4">
+                    <div class="flex flex-wrap items-center gap-2 mb-4">
+                        <span class="text-xs text-slate-400 mr-1">Préréglages :</span>
+                        <button data-preset="detente" class="preset-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-emerald-300 border border-slate-600">Détente</button>
+                        <button data-preset="classique" class="preset-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-sky-300 border border-slate-600">Classique</button>
+                        <button data-preset="reflexe" class="preset-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-rose-300 border border-slate-600">Réflexe</button>
+                    </div>
+                    <div id="settings-list" class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3"></div>
+                    <p id="settings-note" class="text-[11px] text-slate-500 mt-3">Réglages mémorisés dans ce navigateur.</p>
+                </div>
+            </details>
 
             <!-- Bouton Lancer -->
             <div class="flex flex-col items-center">
+                <p id="guest-wait" class="hidden text-sm text-emerald-300 mb-3 text-center">En attente du lancement par l'hôte...</p>
                 <button id="btn-start-match" class="btn-retro w-full sm:w-auto px-8 py-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-arcade text-sm sm:text-base tracking-wide shadow-lg cursor-pointer">
                     LANCER LA BATAILLE !
                 </button>
                 <p class="text-xs text-slate-400 mt-3 text-center">
-                    Frappez le dessous des plateformes pour renverser les monstres, puis poussez-les ! Premier à <strong class="text-amber-400">5 points</strong> ou dernier survivant.
+                    Frappez le dessous des plateformes pour renverser les monstres, puis poussez-les ! Premier à <strong id="target-label" class="text-amber-400">5 points</strong> ou dernier survivant.
                 </p>
             </div>
         </section>
@@ -259,6 +305,14 @@
         }
 
         const audio = new RetroAudio();
+        // En duel en ligne, l'hôte transmet ses bruitages à l'invité
+        ['jump', 'bump', 'stun', 'kick', 'pow', 'coin', 'hurt', 'win'].forEach((name) => {
+            const original = audio[name].bind(audio);
+            audio[name] = (...args) => {
+                original(...args);
+                if (onlineRole === 'host' && gameState === 'playing') evQueue.push({ s: name });
+            };
+        });
 
         /**
          * ============================================================================
@@ -304,6 +358,45 @@
                 jumpForce: -11.3,
                 bumpRadius: 78,
                 icon: '🔨'
+            },
+            {
+                id: 'jade',
+                name: 'Mage de Jade',
+                role: 'Agile',
+                desc: 'Vif et souple, frappe moyenne.',
+                primary: '#34d399',
+                secondary: '#047857',
+                visor: '#fef08a',
+                speed: 4.7,
+                jumpForce: -12.2,
+                bumpRadius: 52,
+                icon: '🔮'
+            },
+            {
+                id: 'violet',
+                name: 'Funambule Violet',
+                role: 'Saut géant',
+                desc: 'Bondit très haut, frappe précise.',
+                primary: '#c084fc',
+                secondary: '#6b21a8',
+                visor: '#f0abfc',
+                speed: 4.0,
+                jumpForce: -14.2,
+                bumpRadius: 34,
+                icon: '🌀'
+            },
+            {
+                id: 'argent',
+                name: "Gardien d'Argent",
+                role: 'Solide',
+                desc: 'Régulier, frappe large.',
+                primary: '#e2e8f0',
+                secondary: '#475569',
+                visor: '#38bdf8',
+                speed: 3.9,
+                jumpForce: -11.6,
+                bumpRadius: 66,
+                icon: '⚔️'
             }
         ];
 
@@ -386,114 +479,348 @@
                     { x: 140, y: 485, w: 230, h: 24 },
                     { x: 590, y: 485, w: 230, h: 24 }
                 ]
+            },
+            {
+                id: 'orbite',
+                name: '4. Station Orbitale',
+                badge: 'Apesanteur',
+                desc: 'Gravité réduite : les sauts flottent, les monstres rebondissent haut.',
+                bgTop: '#1e1b4b',
+                bgBottom: '#020617',
+                brickColor: '#c026d3',
+                brickHighlight: '#f0abfc',
+                brickShadow: '#701a75',
+                pipeColor: '#4f46e5',
+                pipeHighlight: '#a5b4fc',
+                friction: 0.9,
+                accel: 0.8,
+                gravity: 0.78,
+                spawnInterval: 270,
+                maxEnemies: 6,
+                platforms: [
+                    { x: 0, y: 170, w: 300, h: 24 },
+                    { x: 660, y: 170, w: 300, h: 24 },
+                    { x: 330, y: 300, w: 300, h: 24 },
+                    { x: 0, y: 330, w: 120, h: 24 },
+                    { x: 840, y: 330, w: 120, h: 24 },
+                    { x: 120, y: 455, w: 220, h: 24 },
+                    { x: 620, y: 455, w: 220, h: 24 }
+                ]
+            },
+            {
+                id: 'canopee',
+                name: '5. Canopée Sauvage',
+                badge: 'Vertical',
+                desc: 'Plateformes en escalier, sol accrochant, ascension rapide.',
+                bgTop: '#052e16',
+                bgBottom: '#0a0f0a',
+                brickColor: '#65a30d',
+                brickHighlight: '#bef264',
+                brickShadow: '#365314',
+                pipeColor: '#92400e',
+                pipeHighlight: '#fbbf24',
+                friction: 0.78,
+                accel: 1.05,
+                spawnInterval: 250,
+                maxEnemies: 6,
+                platforms: [
+                    { x: 0, y: 175, w: 260, h: 24 },
+                    { x: 700, y: 175, w: 260, h: 24 },
+                    { x: 380, y: 215, w: 200, h: 24 },
+                    { x: 200, y: 290, w: 200, h: 24 },
+                    { x: 560, y: 290, w: 200, h: 24 },
+                    { x: 0, y: 400, w: 170, h: 24 },
+                    { x: 790, y: 400, w: 170, h: 24 },
+                    { x: 170, y: 490, w: 180, h: 24 },
+                    { x: 610, y: 490, w: 180, h: 24 }
+                ]
+            },
+            {
+                id: 'sables',
+                name: '6. Citadelle des Sables',
+                badge: 'Compact',
+                desc: 'Étages serrés, monstres nombreux : on ne chôme pas.',
+                bgTop: '#422006',
+                bgBottom: '#0c0a04',
+                brickColor: '#ca8a04',
+                brickHighlight: '#fde68a',
+                brickShadow: '#713f12',
+                pipeColor: '#0f766e',
+                pipeHighlight: '#5eead4',
+                friction: 0.84,
+                accel: 1.0,
+                spawnInterval: 200,
+                maxEnemies: 7,
+                platforms: [
+                    { x: 0, y: 175, w: 200, h: 24 },
+                    { x: 760, y: 175, w: 200, h: 24 },
+                    { x: 280, y: 175, w: 400, h: 24 },
+                    { x: 120, y: 300, w: 260, h: 24 },
+                    { x: 580, y: 300, w: 260, h: 24 },
+                    { x: 0, y: 410, w: 120, h: 24 },
+                    { x: 840, y: 410, w: 120, h: 24 },
+                    { x: 200, y: 480, w: 160, h: 24 },
+                    { x: 600, y: 480, w: 160, h: 24 }
+                ]
             }
         ];
+
+        /**
+         * ============================================================================
+         * RÉGLAGES DE LA PARTIE (vitesses, vies, score...) - mémorisés dans le navigateur
+         * ============================================================================
+         */
+        const DEFAULT_SETTINGS = {
+            playerSpeed: 1, jumpPower: 1, gravity: 1,
+            monsterSpeed: 1, monsterMax: 1, spawnRate: 1,
+            coinRate: 1, coinLife: 1,
+            hearts: 3, target: 5, stun: 5.5, pow: 3, invuln: 2, aiLevel: 2
+        };
+        const PRESETS = {
+            detente: {
+                playerSpeed: 1, jumpPower: 1.05, gravity: 0.9,
+                monsterSpeed: 0.7, monsterMax: 0.6, spawnRate: 0.7,
+                coinRate: 1.5, coinLife: 1.6,
+                hearts: 5, target: 5, stun: 7, pow: 4, invuln: 3, aiLevel: 1
+            },
+            classique: { ...DEFAULT_SETTINGS },
+            reflexe: {
+                playerSpeed: 1.25, jumpPower: 1.05, gravity: 1.2,
+                monsterSpeed: 1.5, monsterMax: 1.5, spawnRate: 1.8,
+                coinRate: 2, coinLife: 0.6,
+                hearts: 2, target: 8, stun: 4, pow: 2, invuln: 1, aiLevel: 3
+            }
+        };
+        const SETTING_DEFS = [
+            { key: 'playerSpeed', label: 'Vitesse des personnages', min: 0.6, max: 1.6, step: 0.05, kind: 'x' },
+            { key: 'jumpPower', label: 'Puissance de saut', min: 0.8, max: 1.3, step: 0.05, kind: 'x' },
+            { key: 'gravity', label: 'Gravité', min: 0.6, max: 1.5, step: 0.05, kind: 'x' },
+            { key: 'monsterSpeed', label: 'Vitesse des monstres', min: 0.5, max: 2, step: 0.05, kind: 'x' },
+            { key: 'monsterMax', label: 'Nombre de monstres', min: 0.4, max: 2, step: 0.05, kind: 'x' },
+            { key: 'spawnRate', label: 'Fréquence des monstres', min: 0.5, max: 2.5, step: 0.05, kind: 'x' },
+            { key: 'coinRate', label: 'Fréquence des pièces', min: 0.3, max: 4, step: 0.1, kind: 'x' },
+            { key: 'coinLife', label: 'Durée de vie des pièces', min: 0.4, max: 3, step: 0.1, kind: 'x' },
+            { key: 'hearts', label: 'Vies (cœurs)', min: 1, max: 9, step: 1, kind: 'int' },
+            { key: 'target', label: 'Points pour gagner', min: 1, max: 20, step: 1, kind: 'int' },
+            { key: 'stun', label: 'Étourdissement des monstres', min: 2, max: 10, step: 0.5, kind: 's' },
+            { key: 'pow', label: 'Charges du bloc POW', min: 0, max: 6, step: 1, kind: 'int' },
+            { key: 'invuln', label: 'Invulnérabilité après blessure', min: 0.5, max: 4, step: 0.5, kind: 's' },
+            { key: 'aiLevel', label: "Niveau de l'IA", min: 1, max: 3, step: 1, kind: 'ai' }
+        ];
+        const SETTINGS_KEY = 'bataille-champions-reglages-v1';
+
+        function sanitizeSettings(raw) {
+            const out = { ...DEFAULT_SETTINGS };
+            if (!raw || typeof raw !== 'object') return out;
+            SETTING_DEFS.forEach((d) => {
+                const v = Number(raw[d.key]);
+                if (Number.isFinite(v)) out[d.key] = Math.min(d.max, Math.max(d.min, v));
+            });
+            return out;
+        }
+        function loadSettings() {
+            try {
+                const txt = localStorage.getItem(SETTINGS_KEY);
+                if (txt) return sanitizeSettings(JSON.parse(txt));
+            } catch (e) { /* stockage indisponible */ }
+            return { ...DEFAULT_SETTINGS };
+        }
+        function saveSettings() {
+            try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(S)); } catch (e) { /* ignoré */ }
+        }
+        let S = loadSettings();
+
+        function fmtSetting(d, v) {
+            if (d.kind === 'x') return '×' + (Math.round(v * 100) / 100);
+            if (d.kind === 's') return (Math.round(v * 10) / 10) + ' s';
+            if (d.kind === 'ai') return ['', 'Facile', 'Normal', 'Expert'][Math.round(v)];
+            return String(Math.round(v));
+        }
+        function heartsStr(n) {
+            if (S.hearts > 6) return n > 0 ? `♥ ×${n}` : '♡ ×0';
+            let str = '';
+            for (let i = 0; i < S.hearts; i++) str += i < n ? '♥ ' : '♡ ';
+            return str;
+        }
+        function updateTargetLabel() {
+            const el = document.getElementById('target-label');
+            if (el) el.textContent = `${S.target} point${S.target > 1 ? 's' : ''}`;
+        }
 
         /**
          * ============================================================================
          * GESTION DE L'INTERFACE DE CONFIGURATION
          * ============================================================================
          */
-        let selectedMode = 'ai'; // 'ai' ou '2p'
+        let selectedMode = 'ai'; // 'ai', '2p' ou 'online'
         let p1HeroIndex = 0;
         let p2HeroIndex = 1;
-        let selectedLevelIndex = 0;
+        let selectedLevelIndex = 0; // -1 = arène au hasard
+        let currentLevelIndex = 0;
+
+        const MODE_ON = {
+            ai: 'border-sky-400 bg-sky-950/70',
+            '2p': 'border-rose-400 bg-rose-950/70',
+            online: 'border-emerald-400 bg-emerald-950/70'
+        };
+        const MODE_OFF = 'border-slate-700 bg-slate-800/60 hover:border-slate-500';
+
+        function heroCard(hero, idx, selected, selClass, badgeColor, locked, onPick) {
+            const card = document.createElement('button');
+            card.className = `p-2.5 rounded-xl border-2 text-left transition ${
+                selected ? selClass : 'border-slate-800 bg-slate-900/80 hover:border-slate-600'
+            } ${locked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`;
+            card.innerHTML = `
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-lg">${hero.icon}</span>
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 ${badgeColor}">${hero.role}</span>
+                </div>
+                <div class="font-bold text-xs text-white leading-tight">${hero.name}</div>
+                <div class="text-[11px] text-slate-400 mt-1 leading-snug">${hero.desc}</div>
+            `;
+            card.onclick = () => {
+                if (locked) return;
+                audio.coin();
+                onPick(idx);
+            };
+            return card;
+        }
 
         function renderSetupUI() {
-            // Mode boutons
-            const btnAi = document.getElementById('mode-ai');
-            const btn2p = document.getElementById('mode-2p');
+            const online = selectedMode === 'online';
+            const host = onlineRole === 'host';
+            const guest = onlineRole === 'guest';
+
+            // Boutons de mode
+            [['mode-ai', 'ai'], ['mode-2p', '2p'], ['mode-online', 'online']].forEach(([id, m]) => {
+                document.getElementById(id).className =
+                    `btn-retro p-3 rounded-xl border-2 text-left flex items-center justify-between ${selectedMode === m ? MODE_ON[m] : MODE_OFF}`;
+            });
             if (selectedMode === 'ai') {
-                btnAi.className = 'btn-retro p-3 rounded-xl border-2 border-sky-400 bg-sky-950/70 text-left flex items-center justify-between';
-                btn2p.className = 'btn-retro p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 text-left flex items-center justify-between hover:border-slate-500';
                 document.getElementById('p2-header-label').textContent = 'RIVAL IA (DROITE)';
                 document.getElementById('p2-controls-badge').textContent = 'IA Tactique';
-            } else {
-                btn2p.className = 'btn-retro p-3 rounded-xl border-2 border-rose-400 bg-rose-950/70 text-left flex items-center justify-between';
-                btnAi.className = 'btn-retro p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 text-left flex items-center justify-between hover:border-slate-500';
+            } else if (selectedMode === '2p') {
                 document.getElementById('p2-header-label').textContent = 'JOUEUR 2 (DROITE)';
                 document.getElementById('p2-controls-badge').textContent = 'Flèches + Entrée';
+            } else {
+                document.getElementById('p2-header-label').textContent = 'INVITÉ EN LIGNE (DROITE)';
+                document.getElementById('p2-controls-badge').textContent = guest ? 'Vous' : (net.ready() ? 'Connecté' : 'En attente');
             }
 
-            // Héros J1
+            // Panneau du duel en ligne
+            document.getElementById('online-panel').classList.toggle('hidden', !online);
+            document.getElementById('online-choice').classList.toggle('hidden', !!onlineRole);
+            document.getElementById('online-lobby').classList.toggle('hidden', !onlineRole);
+
+            // Héros J1 : verrouillés pour l'invité ; héros J2 : verrouillés pour l'hôte en ligne
             const p1Container = document.getElementById('p1-hero-list');
             p1Container.innerHTML = '';
             HEROES.forEach((hero, idx) => {
-                const isSelected = idx === p1HeroIndex;
-                const card = document.createElement('button');
-                card.className = `p-2.5 rounded-xl border-2 text-left transition cursor-pointer ${
-                    isSelected ? 'card-selected' : 'border-slate-800 bg-slate-900/80 hover:border-slate-600'
-                }`;
-                card.innerHTML = `
-                    <div class="flex items-center justify-between mb-1">
-                        <span class="text-lg">${hero.icon}</span>
-                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">${hero.role}</span>
-                    </div>
-                    <div class="font-bold text-xs text-white leading-tight">${hero.name}</div>
-                    <div class="text-[11px] text-slate-400 mt-1 leading-snug">${hero.desc}</div>
-                `;
-                card.onclick = () => {
-                    p1HeroIndex = idx;
-                    audio.coin();
+                p1Container.appendChild(heroCard(hero, idx, idx === p1HeroIndex, 'card-selected', 'text-sky-300', guest, (i) => {
+                    p1HeroIndex = i;
                     renderSetupUI();
-                };
-                p1Container.appendChild(card);
+                }));
             });
 
-            // Héros J2
             const p2Container = document.getElementById('p2-hero-list');
             p2Container.innerHTML = '';
             HEROES.forEach((hero, idx) => {
-                const isSelected = idx === p2HeroIndex;
-                const card = document.createElement('button');
-                card.className = `p-2.5 rounded-xl border-2 text-left transition cursor-pointer ${
-                    isSelected ? 'card-selected-p2' : 'border-slate-800 bg-slate-900/80 hover:border-slate-600'
-                }`;
-                card.innerHTML = `
-                    <div class="flex items-center justify-between mb-1">
-                        <span class="text-lg">${hero.icon}</span>
-                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-rose-300">${hero.role}</span>
-                    </div>
-                    <div class="font-bold text-xs text-white leading-tight">${hero.name}</div>
-                    <div class="text-[11px] text-slate-400 mt-1 leading-snug">${hero.desc}</div>
-                `;
-                card.onclick = () => {
-                    p2HeroIndex = idx;
-                    audio.coin();
+                p2Container.appendChild(heroCard(hero, idx, idx === p2HeroIndex, 'card-selected-p2', 'text-rose-300', host, (i) => {
+                    p2HeroIndex = i;
+                    if (guest) net.send({ t: 'hero', i });
                     renderSetupUI();
-                };
-                p2Container.appendChild(card);
+                }));
             });
 
-            // Arènes
+            // Arènes (plus une carte « Au hasard »)
             const levelContainer = document.getElementById('level-list');
             levelContainer.innerHTML = '';
-            LEVELS.forEach((lvl, idx) => {
+            const levelCard = (idx, name, badge, desc) => {
                 const isSelected = idx === selectedLevelIndex;
                 const card = document.createElement('button');
-                card.className = `p-3 rounded-xl border-2 text-left transition cursor-pointer ${
+                card.className = `p-3 rounded-xl border-2 text-left transition ${
                     isSelected
                         ? 'border-amber-400 bg-amber-950/30 shadow-[0_0_15px_rgba(251,191,36,0.25)]'
                         : 'border-slate-800 bg-slate-900/80 hover:border-slate-600'
-                }`;
+                } ${guest ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`;
                 card.innerHTML = `
                     <div class="flex items-center justify-between mb-1">
-                        <span class="font-bold text-xs sm:text-sm text-white">${lvl.name}</span>
-                        <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-slate-800 text-amber-300">${lvl.badge}</span>
+                        <span class="font-bold text-xs sm:text-sm text-white">${name}</span>
+                        <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-slate-800 text-amber-300">${badge}</span>
                     </div>
-                    <p class="text-xs text-slate-400 leading-snug">${lvl.desc}</p>
+                    <p class="text-xs text-slate-400 leading-snug">${desc}</p>
                 `;
                 card.onclick = () => {
+                    if (guest) return;
                     selectedLevelIndex = idx;
                     audio.bump();
                     renderSetupUI();
                 };
                 levelContainer.appendChild(card);
-            });
+            };
+            LEVELS.forEach((lvl, idx) => levelCard(idx, lvl.name, lvl.badge, lvl.desc));
+            levelCard(-1, '🎲 Au hasard', 'Surprise', 'Une arène tirée au sort à chaque manche.');
+
+            // Bouton de lancement
+            const startBtn = document.getElementById('btn-start-match');
+            startBtn.classList.toggle('hidden', guest);
+            document.getElementById('guest-wait').classList.toggle('hidden', !guest);
+            startBtn.textContent = online ? 'LANCER LE DUEL EN LIGNE !' : 'LANCER LA BATAILLE !';
+            startBtn.classList.toggle('opacity-50', online && !net.ready());
+
+            updateTargetLabel();
+            if (host) syncCfg();
         }
 
-        document.getElementById('mode-ai').onclick = () => { selectedMode = 'ai'; audio.bump(); renderSetupUI(); };
-        document.getElementById('mode-2p').onclick = () => { selectedMode = '2p'; audio.bump(); renderSetupUI(); };
+        function renderSettingsUI() {
+            const list = document.getElementById('settings-list');
+            const locked = onlineRole === 'guest';
+            list.innerHTML = '';
+            SETTING_DEFS.forEach((d) => {
+                const wrap = document.createElement('label');
+                wrap.className = 'block text-xs text-slate-300';
+                wrap.innerHTML = `<div class="flex justify-between mb-1"><span>${d.label}</span><span class="font-bold text-amber-300"></span></div>`;
+                const valueEl = wrap.querySelector('span.font-bold');
+                valueEl.textContent = fmtSetting(d, S[d.key]);
+                const input = document.createElement('input');
+                input.type = 'range';
+                input.min = d.min;
+                input.max = d.max;
+                input.step = d.step;
+                input.value = S[d.key];
+                input.disabled = locked;
+                input.className = 'w-full accent-amber-400';
+                input.oninput = () => {
+                    S[d.key] = parseFloat(input.value);
+                    valueEl.textContent = fmtSetting(d, S[d.key]);
+                    saveSettings();
+                    updateTargetLabel();
+                    syncCfg();
+                };
+                wrap.appendChild(input);
+                list.appendChild(wrap);
+            });
+            document.querySelectorAll('.preset-btn').forEach((b) => {
+                b.disabled = locked;
+                b.classList.toggle('opacity-50', locked);
+                b.onclick = () => {
+                    if (onlineRole === 'guest') return;
+                    S = sanitizeSettings(PRESETS[b.dataset.preset]);
+                    saveSettings();
+                    renderSettingsUI();
+                    updateTargetLabel();
+                    syncCfg();
+                    audio.coin();
+                };
+            });
+            document.getElementById('settings-note').textContent = locked
+                ? "Réglages imposés par l'hôte pour cette partie."
+                : 'Réglages mémorisés dans ce navigateur.';
+        }
+
+        document.getElementById('mode-ai').onclick = () => { leaveOnline(); selectedMode = 'ai'; audio.bump(); renderSetupUI(); };
+        document.getElementById('mode-2p').onclick = () => { leaveOnline(); selectedMode = '2p'; audio.bump(); renderSetupUI(); };
+        document.getElementById('mode-online').onclick = () => { selectedMode = 'online'; audio.bump(); renderSetupUI(); };
 
         /**
          * ============================================================================
@@ -506,8 +833,13 @@
         const W = 960;
         const H = 640;
         const FLOOR_Y = 584;
-        const GRAVITY = 0.52;
-        const TARGET_SCORE = 5;
+        let GRAVITY = 0.52;
+        let TARGET_SCORE = 5;
+
+        // Duel en ligne : rôle ('host' | 'guest' | null) et événements à rejouer chez l'invité
+        let onlineRole = null;
+        let evQueue = [];
+        let remoteInput = { left: false, right: false, jump: false };
 
         // État global du match
         let gameState = 'menu'; // 'menu', 'playing', 'gameover'
@@ -587,11 +919,12 @@
                 facing,
                 onGround: false,
                 score: 0,
-                hearts: 3,
+                hearts: S.hearts,
                 invulnTimer: 0,
                 stunTimer: 0,
                 animFrame: 0,
                 isAI: id === 2 && selectedMode === 'ai',
+                remote: id === 2 && selectedMode === 'online',
                 aiJumpCooldown: 0
             };
         }
@@ -600,8 +933,18 @@
          * Initialisation d'une partie
          */
         function startMatch() {
+            if (selectedMode === 'online' && !(onlineRole === 'host' && net.ready())) {
+                setOnlineStatus("Aucun invité connecté : partagez le code pour lancer le duel.");
+                return;
+            }
+            if (onlineRole === 'guest') return;
             audio.init();
-            currentLevel = LEVELS[selectedLevelIndex];
+            currentLevelIndex = selectedLevelIndex < 0 ? Math.floor(Math.random() * LEVELS.length) : selectedLevelIndex;
+            currentLevel = LEVELS[currentLevelIndex];
+            GRAVITY = 0.52 * S.gravity * (currentLevel.gravity || 1);
+            TARGET_SCORE = S.target;
+            evQueue = [];
+            remoteInput = { left: false, right: false, jump: false };
             players = [
                 createPlayer(1, p1HeroIndex, 220, 1),
                 createPlayer(2, p2HeroIndex, W - 252, -1)
@@ -617,24 +960,32 @@
                 y: 420,
                 w: 52,
                 h: 34,
-                charges: 3,
+                charges: S.pow,
                 bumpTimer: 0
             };
 
             frameCount = 0;
             screenShake = 0;
+            lastTs = 0;
+            accMs = 0;
             gameState = 'playing';
+            ['btn-next-arena', 'btn-rematch'].forEach((id) => document.getElementById(id).classList.remove('hidden'));
+            document.getElementById('btn-back-setup').textContent = 'Changer Héros / Arène';
 
             document.getElementById('setup-screen').classList.add('hidden');
             document.getElementById('victory-overlay').classList.add('hidden');
             document.getElementById('game-screen').classList.remove('hidden');
             document.getElementById('btn-menu-return').classList.remove('hidden');
 
-            document.getElementById('hud-p2-keys').style.display = selectedMode === 'ai' ? 'none' : 'block';
+            document.getElementById('hud-p2-keys').style.display = selectedMode === '2p' ? 'block' : 'none';
 
             // Faire apparaître 2 premiers ennemis immédiatement
             spawnEnemy(1);
             spawnEnemy(-1);
+
+            if (onlineRole === 'host') {
+                net.send({ t: 'start', lv: currentLevelIndex, h1: p1HeroIndex, h2: p2HeroIndex, S });
+            }
 
             if (animationFrameId) cancelAnimationFrame(animationFrameId);
             gameLoop();
@@ -643,8 +994,11 @@
         /**
          * Apparition des ennemis depuis les tuyaux supérieurs
          */
+        function maxEnemiesNow() {
+            return Math.max(1, Math.round(currentLevel.maxEnemies * S.monsterMax));
+        }
         function spawnEnemy(forcedDir = null) {
-            if (enemies.length >= currentLevel.maxEnemies) return;
+            if (enemies.length >= maxEnemiesNow()) return;
             const dir = forcedDir !== null ? forcedDir : (Math.random() < 0.5 ? 1 : -1);
             const pipe = dir === 1 ? TOP_PIPES[0] : TOP_PIPES[1];
 
@@ -687,7 +1041,7 @@
                 y: plat.y - 28,
                 w: 20,
                 h: 24,
-                life: 600,
+                life: Math.round(600 * S.coinLife),
                 bob: Math.random() * Math.PI * 2
             });
         }
@@ -696,6 +1050,7 @@
          * Effets visuels : particules et textes flottants
          */
         function addParticles(x, y, color, count = 10, speed = 4) {
+            if (onlineRole === 'host') evQueue.push({ p: [Math.round(x), Math.round(y), color, count, speed] });
             for (let i = 0; i < count; i++) {
                 const angle = Math.random() * Math.PI * 2;
                 const mag = (0.3 + Math.random() * 0.7) * speed;
@@ -712,6 +1067,7 @@
         }
 
         function addFloatingText(x, y, text, color = '#fde047') {
+            if (onlineRole === 'host') evQueue.push({ f: [Math.round(x), Math.round(y), text, color] });
             floatingTexts.push({
                 x,
                 y,
@@ -749,6 +1105,7 @@
          */
         function triggerPlatformBump(player, plat, hitX) {
             audio.bump();
+            if (onlineRole === 'host') evQueue.push({ b: [Math.round(hitX), plat.y, player.hero.bumpRadius] });
             brickBumps.push({
                 x: hitX,
                 y: plat.y,
@@ -794,7 +1151,7 @@
                 addFloatingText(enemy.x, enemy.y - 12, 'FURIEUX !', '#f87171');
             } else {
                 enemy.state = 'stunned';
-                enemy.stunTimer = 340; // ~5.6 secondes
+                enemy.stunTimer = Math.round(S.stun * 60);
                 enemy.vx = 0;
                 audio.stun();
                 addParticles(enemy.x + enemy.w / 2, enemy.y, '#fde047', 12, 4);
@@ -819,7 +1176,7 @@
                 if (enemy.onGround && enemy.state === 'walk') {
                     enemy.vy = -7;
                     enemy.state = 'stunned';
-                    enemy.stunTimer = 340;
+                    enemy.stunTimer = Math.round(S.stun * 60);
                     enemy.vx = 0;
                 }
             });
@@ -837,7 +1194,7 @@
         function damagePlayer(target, attacker = null) {
             if (target.invulnTimer > 0) return;
             target.hearts--;
-            target.invulnTimer = 120; // 2 secondes d'invulnérabilité
+            target.invulnTimer = Math.round(S.invuln * 60);
             target.vy = -7.5;
             screenShake = 10;
             audio.hurt();
@@ -879,8 +1236,11 @@
                 const subEl = document.getElementById('victory-subtitle');
                 titleEl.textContent = `VICTOIRE DE ${winner.name} (${winner.hero.name.toUpperCase()}) !`;
                 titleEl.className = `font-arcade text-lg sm:text-2xl mb-2 leading-relaxed ${winner.id === 1 ? 'text-sky-400' : 'text-rose-400'}`;
-                subEl.textContent = `${reason} — Score : ${p1.score} à ${p2.score}`;
+                subEl.textContent = `${reason} - Score : ${p1.score} à ${p2.score}`;
                 document.getElementById('victory-overlay').classList.remove('hidden');
+                if (onlineRole === 'host') {
+                    net.send({ t: 'over', title: titleEl.textContent, w: winner.id, sub: subEl.textContent });
+                }
             }
         }
 
@@ -972,14 +1332,20 @@
                 let wantJump = false;
 
                 if (p.isAI) {
-                    const aiCmd = computeAIInputs(p);
-                    moveLeft = aiCmd.left;
-                    moveRight = aiCmd.right;
-                    wantJump = aiCmd.jump;
+                    const delay = [1, 10, 2, 1][Math.round(S.aiLevel)] || 2;
+                    if (!p.aiCmd || frameCount % delay === 0) p.aiCmd = computeAIInputs(p);
+                    moveLeft = p.aiCmd.left;
+                    moveRight = p.aiCmd.right;
+                    wantJump = p.aiCmd.jump;
+                } else if (p.remote) {
+                    moveLeft = remoteInput.left;
+                    moveRight = remoteInput.right;
+                    wantJump = remoteInput.jump;
                 } else if (p.id === 1) {
-                    moveLeft = keys['KeyA'] || keys['KeyQ'];
-                    moveRight = keys['KeyD'];
-                    wantJump = keys['KeyW'] || keys['KeyZ'] || keys['Space'];
+                    const arrows = selectedMode === 'online';
+                    moveLeft = keys['KeyA'] || keys['KeyQ'] || (arrows && keys['ArrowLeft']);
+                    moveRight = keys['KeyD'] || (arrows && keys['ArrowRight']);
+                    wantJump = keys['KeyW'] || keys['KeyZ'] || keys['Space'] || (arrows && (keys['ArrowUp'] || keys['Enter']));
                 } else {
                     moveLeft = keys['ArrowLeft'];
                     moveRight = keys['ArrowRight'];
@@ -997,8 +1363,9 @@
                 }
 
                 // Limite de vitesse max du héros
-                if (p.vx > p.hero.speed) p.vx = p.hero.speed;
-                if (p.vx < -p.hero.speed) p.vx = -p.hero.speed;
+                const maxSpeed = p.hero.speed * S.playerSpeed;
+                if (p.vx > maxSpeed) p.vx = maxSpeed;
+                if (p.vx < -maxSpeed) p.vx = -maxSpeed;
 
                 if (!moveLeft && !moveRight) {
                     p.vx *= currentLevel.friction;
@@ -1007,7 +1374,7 @@
 
                 // Saut
                 if (wantJump && p.onGround) {
-                    p.vy = p.hero.jumpForce;
+                    p.vy = p.hero.jumpForce * S.jumpPower;
                     p.onGround = false;
                     audio.jump();
                     addParticles(p.x + p.w / 2, p.y + p.h, '#cbd5e1', 5, 2);
@@ -1101,7 +1468,7 @@
                 e.vy += GRAVITY;
                 if (e.vy > 12) e.vy = 12;
 
-                e.x += e.vx;
+                e.x += (e.state === 'sliding' ? e.vx : e.vx * S.monsterSpeed);
                 wrapEntity(e);
 
                 const prevY = e.y;
@@ -1176,6 +1543,7 @@
                             e.vx = kickDir * 8.2;
                             e.vy = -2.5;
                             e.kickedBy = p;
+                            e.stunTimer = 160;
                             audio.kick();
                             addParticles(e.x + e.w / 2, e.y + e.h / 2, '#38bdf8', 12, 4);
                             awardPoint(p, '+1 ÉJECTÉ !');
@@ -1507,8 +1875,7 @@
             ctx.fillText(`PTS: ${p1.score}/${TARGET_SCORE}`, 18, 44);
 
             // Cœurs J1
-            let hearts1 = '';
-            for (let i = 0; i < 3; i++) hearts1 += i < p1.hearts ? '♥ ' : '♡ ';
+            const hearts1 = heartsStr(p1.hearts);
             ctx.fillStyle = '#fb7185';
             ctx.fillText(hearts1, 175, 44);
 
@@ -1530,31 +1897,56 @@
             ctx.fillStyle = '#fde047';
             ctx.fillText(`PTS: ${p2.score}/${TARGET_SCORE}`, W - 18, 44);
 
-            let hearts2 = '';
-            for (let i = 0; i < 3; i++) hearts2 += i < p2.hearts ? '♥ ' : '♡ ';
+            const hearts2 = heartsStr(p2.hearts);
             ctx.fillStyle = '#fb7185';
             ctx.fillText(hearts2, W - 175, 44);
         }
 
         /**
-         * Boucle principale de jeu
+         * Boucle principale de jeu : simulation à pas fixe (60 pas par seconde) quel que soit
+         * le taux de rafraîchissement de l'écran, puis rendu.
          */
-        function gameLoop() {
-            if (gameState === 'playing') {
-                frameCount++;
+        let lastTs = 0;
+        let accMs = 0;
+        const STEP_MS = 1000 / 60;
 
-                // Apparition périodique des ennemis et pièces
-                if (frameCount % currentLevel.spawnInterval === 0) {
-                    spawnEnemy();
-                }
-                if (frameCount % 420 === 0) {
-                    spawnCoin();
-                }
-
-                updatePlayers();
-                updateEnemies();
-                updateCoinsAndParticles();
+        function stepSim() {
+            if (onlineRole === 'guest') {
+                // L'invité ne simule rien : il envoie ses touches et affiche l'état reçu
+                if (gameState === 'playing') sendGuestInput();
+                updateEffectsOnly();
+                return;
             }
+            if (gameState !== 'playing') return;
+            frameCount++;
+
+            // Apparition périodique des ennemis et pièces (selon les réglages)
+            if (frameCount % Math.max(30, Math.round(currentLevel.spawnInterval / S.spawnRate)) === 0) {
+                spawnEnemy();
+            }
+            if (frameCount % Math.max(60, Math.round(420 / S.coinRate)) === 0) {
+                spawnCoin();
+            }
+
+            updatePlayers();
+            updateEnemies();
+            updateCoinsAndParticles();
+
+            if (onlineRole === 'host') sendSnapshot();
+        }
+
+        function gameLoop(ts) {
+            if (typeof ts !== 'number') ts = performance.now();
+            if (!lastTs) lastTs = ts;
+            accMs += Math.min(100, ts - lastTs);
+            lastTs = ts;
+            let steps = 0;
+            while (accMs >= STEP_MS && steps < 5) {
+                stepSim();
+                accMs -= STEP_MS;
+                steps++;
+            }
+            if (steps === 5) accMs = 0;
 
             // Rendu
             ctx.save();
@@ -1584,11 +1976,13 @@
         document.getElementById('btn-rematch').onclick = startMatch;
 
         document.getElementById('btn-next-arena').onclick = () => {
-            selectedLevelIndex = (selectedLevelIndex + 1) % LEVELS.length;
+            if (selectedLevelIndex >= 0) selectedLevelIndex = (currentLevelIndex + 1) % LEVELS.length;
             startMatch();
         };
 
         const returnToSetup = () => {
+            if (onlineRole === 'host') net.send({ t: 'back' });
+            evQueue = [];
             gameState = 'menu';
             if (animationFrameId) cancelAnimationFrame(animationFrameId);
             document.getElementById('game-screen').classList.add('hidden');
@@ -1607,9 +2001,338 @@
             document.getElementById('mute-label').textContent = isMuted ? 'Son : Coupé' : 'Son : Activé';
         };
 
+        /**
+         * ============================================================================
+         * DUEL EN LIGNE (WebRTC via PeerJS) - l'hôte simule, l'invité envoie ses touches
+         * et affiche l'état reçu. Le courtier public de PeerJS ne sert qu'à la mise en relation.
+         * ============================================================================
+         */
+        const PEER_PREFIX = 'bataille-champions-';
+        const PEER_SRC = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+        const net = {
+            peer: null,
+            conn: null,
+            code: '',
+            ready() { return !!(this.conn && this.conn.open); },
+            send(obj) { try { if (this.ready()) this.conn.send(obj); } catch (e) { /* lien coupé */ } }
+        };
+        let savedLocalS = null;
+        let lastSentInput = '';
+        let inputBeat = 0;
+
+        function setOnlineStatus(msg) {
+            const el = document.getElementById('online-status');
+            if (el) el.textContent = msg;
+        }
+        function showCode(code) {
+            document.getElementById('online-code').textContent = code;
+        }
+        function loadPeerJS() {
+            return new Promise((resolve, reject) => {
+                if (window.Peer) return resolve();
+                const tag = document.createElement('script');
+                tag.src = PEER_SRC;
+                tag.onload = () => resolve();
+                tag.onerror = () => reject(new Error('PeerJS indisponible'));
+                document.head.appendChild(tag);
+            });
+        }
+        function makeCode() {
+            const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let c = '';
+            for (let i = 0; i < 5; i++) c += alphabet[Math.floor(Math.random() * alphabet.length)];
+            return c;
+        }
+        const clampHero = (v) => Math.max(0, Math.min(HEROES.length - 1, (Number(v) | 0)));
+
+        function leaveOnline() {
+            if (net.conn) { try { net.conn.close(); } catch (e) { /* déjà fermé */ } }
+            if (net.peer) { try { net.peer.destroy(); } catch (e) { /* déjà détruit */ } }
+            net.conn = null;
+            net.peer = null;
+            net.code = '';
+            if (savedLocalS) { S = savedLocalS; savedLocalS = null; }
+            if (onlineRole) { onlineRole = null; renderSettingsUI(); }
+            evQueue = [];
+        }
+
+        function syncCfg() {
+            if (onlineRole !== 'host' || !net.ready()) return;
+            net.send({ t: 'cfg', p1: p1HeroIndex, lvl: selectedLevelIndex, S });
+        }
+
+        async function hostOnline() {
+            leaveOnline();
+            selectedMode = 'online';
+            onlineRole = 'host';
+            setOnlineStatus('Connexion au service de mise en relation...');
+            renderSetupUI();
+            renderSettingsUI();
+            try { await loadPeerJS(); } catch (e) {
+                setOnlineStatus('Service de mise en relation inaccessible (hors ligne ?).');
+                onlineRole = null;
+                renderSetupUI();
+                return;
+            }
+            const open = (attempt) => {
+                const code = makeCode();
+                const peer = new window.Peer(PEER_PREFIX + code);
+                net.peer = peer;
+                peer.on('open', () => {
+                    net.code = code;
+                    showCode(code);
+                    setOnlineStatus("Partie créée. Partagez le code ou le lien : en attente de l'invité...");
+                    renderSetupUI();
+                });
+                peer.on('connection', (c) => {
+                    if (net.ready()) { c.on('open', () => c.close()); return; }
+                    attachConn(c);
+                });
+                peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { /* ignoré */ } });
+                peer.on('error', (err) => {
+                    if (err && err.type === 'unavailable-id' && attempt < 5) {
+                        try { peer.destroy(); } catch (e) { /* ignoré */ }
+                        open(attempt + 1);
+                    } else {
+                        setOnlineStatus('Erreur réseau : ' + ((err && err.type) || err));
+                    }
+                });
+            };
+            open(0);
+        }
+
+        async function joinOnline(codeRaw) {
+            const code = String(codeRaw || '').trim().toUpperCase();
+            if (code.length !== 5) { setOnlineStatus('Saisissez le code à 5 caractères.'); return; }
+            leaveOnline();
+            selectedMode = 'online';
+            onlineRole = 'guest';
+            savedLocalS = { ...S };
+            setOnlineStatus('Connexion à la partie ' + code + '...');
+            renderSetupUI();
+            renderSettingsUI();
+            try { await loadPeerJS(); } catch (e) {
+                setOnlineStatus('Service de mise en relation inaccessible (hors ligne ?).');
+                leaveOnline();
+                renderSetupUI();
+                return;
+            }
+            const peer = new window.Peer();
+            net.peer = peer;
+            peer.on('open', () => {
+                net.code = code;
+                showCode(code);
+                attachConn(peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' }));
+                setTimeout(() => {
+                    if (onlineRole === 'guest' && !net.ready()) {
+                        setOnlineStatus("Impossible de joindre cette partie : vérifiez le code, ou réessayez (certains réseaux bloquent le lien direct).");
+                    }
+                }, 15000);
+            });
+            peer.on('error', (err) => {
+                setOnlineStatus(err && err.type === 'peer-unavailable'
+                    ? 'Aucune partie ne correspond à ce code.'
+                    : 'Erreur réseau : ' + ((err && err.type) || err));
+            });
+        }
+
+        function attachConn(c) {
+            net.conn = c;
+            const onOpen = () => {
+                if (onlineRole === 'host') {
+                    setOnlineStatus('Invité connecté. Vous pouvez lancer le duel.');
+                    syncCfg();
+                } else {
+                    setOnlineStatus("Connecté à l'hôte. Choisissez votre héros ; l'hôte lance la partie.");
+                    net.send({ t: 'hero', i: p2HeroIndex });
+                }
+                renderSetupUI();
+            };
+            c.on('open', onOpen);
+            c.on('data', handleNetMessage);
+            c.on('close', onConnClosed);
+            c.on('error', onConnClosed);
+            if (c.open) onOpen();
+        }
+
+        function onConnClosed() {
+            if (!net.conn) return;
+            net.conn = null;
+            if (onlineRole === 'host') {
+                setOnlineStatus("L'invité s'est déconnecté. En attente d'un nouvel invité...");
+                if (gameState !== 'menu') returnToSetup();
+                renderSetupUI();
+            } else if (onlineRole === 'guest') {
+                if (gameState !== 'menu') returnToSetup();
+                leaveOnline();
+                setOnlineStatus("Connexion perdue avec l'hôte.");
+                renderSetupUI();
+            }
+        }
+
+        function handleNetMessage(m) {
+            if (!m || typeof m !== 'object') return;
+            if (onlineRole === 'host') {
+                if (m.t === 'hero') { p2HeroIndex = clampHero(m.i); renderSetupUI(); }
+                else if (m.t === 'i') { remoteInput = { left: !!m.l, right: !!m.r, jump: !!m.j }; }
+            } else if (onlineRole === 'guest') {
+                if (m.t === 'cfg') {
+                    p1HeroIndex = clampHero(m.p1);
+                    selectedLevelIndex = Math.max(-1, Math.min(LEVELS.length - 1, (Number(m.lvl) | 0)));
+                    S = sanitizeSettings(m.S);
+                    renderSetupUI();
+                    renderSettingsUI();
+                } else if (m.t === 'start') startGuestMatch(m);
+                else if (m.t === 's') applySnapshot(m);
+                else if (m.t === 'over') showGuestVictory(m);
+                else if (m.t === 'back') returnToSetup();
+            }
+        }
+
+        // ----- Hôte : envoi de l'état -----
+        function sendSnapshot() {
+            if (!net.ready()) { evQueue = []; return; }
+            const dc = net.conn.dataChannel;
+            if (dc && dc.bufferedAmount > 200000) return; // lien saturé : on saute ce pas
+            const r1 = (v) => Math.round(v * 10) / 10;
+            const TY = { carapace: 0, crabe: 1, sphere: 2 };
+            const ST = { walk: 0, stunned: 1, sliding: 2 };
+            net.send({
+                t: 's',
+                p: players.map((p) => [r1(p.x), r1(p.y), r1(p.vx), r1(p.vy), p.facing, p.onGround ? 1 : 0, p.score, p.hearts, p.invulnTimer, r1(p.animFrame), HEROES.indexOf(p.hero)]),
+                e: enemies.map((e) => [TY[e.type], r1(e.x), r1(e.y), e.dir, ST[e.state], e.angry ? 1 : 0, r1(e.animTimer)]),
+                c: coins.map((c) => [r1(c.x), r1(c.y), r1(c.bob)]),
+                w: [powBlock.charges, powBlock.bumpTimer],
+                sh: screenShake,
+                ev: evQueue
+            });
+            evQueue = [];
+        }
+
+        // ----- Invité : réception et affichage -----
+        function startGuestMatch(m) {
+            audio.init();
+            S = sanitizeSettings(m.S);
+            currentLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, (Number(m.lv) | 0)));
+            currentLevel = LEVELS[currentLevelIndex];
+            p1HeroIndex = clampHero(m.h1);
+            p2HeroIndex = clampHero(m.h2);
+            TARGET_SCORE = S.target;
+            players = [createPlayer(1, p1HeroIndex, 220, 1), createPlayer(2, p2HeroIndex, W - 252, -1)];
+            enemies = [];
+            coins = [];
+            particles = [];
+            floatingTexts = [];
+            brickBumps = [];
+            powBlock = { x: W / 2 - 26, y: 420, w: 52, h: 34, charges: S.pow, bumpTimer: 0 };
+            frameCount = 0;
+            screenShake = 0;
+            lastTs = 0;
+            accMs = 0;
+            lastSentInput = '';
+            gameState = 'playing';
+
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('victory-overlay').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            document.getElementById('btn-menu-return').classList.remove('hidden');
+            document.getElementById('hud-p2-keys').style.display = 'none';
+            ['btn-next-arena', 'btn-rematch'].forEach((id) => document.getElementById(id).classList.add('hidden'));
+            document.getElementById('btn-back-setup').textContent = 'Retour au salon';
+
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            gameLoop();
+        }
+
+        function applySnapshot(m) {
+            if (!Array.isArray(m.p) || !players.length) return;
+            const TYPES = ['carapace', 'crabe', 'sphere'];
+            const STATES = ['walk', 'stunned', 'sliding'];
+            m.p.forEach((a, i) => {
+                const p = players[i];
+                if (!p || !Array.isArray(a)) return;
+                p.x = a[0]; p.y = a[1]; p.vx = a[2]; p.vy = a[3]; p.facing = a[4] < 0 ? -1 : 1;
+                p.onGround = !!a[5]; p.score = a[6] | 0; p.hearts = a[7] | 0; p.invulnTimer = a[8] | 0; p.animFrame = a[9];
+                p.hero = HEROES[clampHero(a[10])];
+            });
+            enemies = (m.e || []).map((a) => ({
+                type: TYPES[a[0]] || 'carapace', x: a[1], y: a[2], w: 34, h: 32, dir: a[3] < 0 ? -1 : 1,
+                state: STATES[a[4]] || 'walk', angry: !!a[5], animTimer: a[6]
+            }));
+            coins = (m.c || []).map((a) => ({ x: a[0], y: a[1], w: 20, h: 24, bob: a[2] }));
+            if (Array.isArray(m.w)) { powBlock.charges = m.w[0] | 0; powBlock.bumpTimer = m.w[1] | 0; }
+            if ((m.sh | 0) > screenShake) screenShake = m.sh | 0;
+            (m.ev || []).forEach((ev) => {
+                if (ev.s && ['jump', 'bump', 'stun', 'kick', 'pow', 'coin', 'hurt', 'win'].includes(ev.s)) audio[ev.s]();
+                else if (ev.p) addParticles(ev.p[0], ev.p[1], String(ev.p[2]), ev.p[3] | 0, Number(ev.p[4]) || 4);
+                else if (ev.f) addFloatingText(ev.f[0], ev.f[1], String(ev.f[2]), String(ev.f[3]));
+                else if (ev.b) brickBumps.push({ x: ev.b[0], y: ev.b[1], radius: ev.b[2], timer: 14 });
+            });
+        }
+
+        function showGuestVictory(m) {
+            gameState = 'gameover';
+            const titleEl = document.getElementById('victory-title');
+            titleEl.textContent = String(m.title || '');
+            titleEl.className = `font-arcade text-lg sm:text-2xl mb-2 leading-relaxed ${m.w === 1 ? 'text-sky-400' : 'text-rose-400'}`;
+            document.getElementById('victory-subtitle').textContent = String(m.sub || '');
+            document.getElementById('victory-overlay').classList.remove('hidden');
+        }
+
+        function sendGuestInput() {
+            const l = !!(keys['KeyA'] || keys['KeyQ'] || keys['ArrowLeft']);
+            const r = !!(keys['KeyD'] || keys['ArrowRight']);
+            const j = !!(keys['KeyW'] || keys['KeyZ'] || keys['Space'] || keys['ArrowUp'] || keys['Enter']);
+            const sig = `${l ? 1 : 0}${r ? 1 : 0}${j ? 1 : 0}`;
+            if (sig !== lastSentInput || ++inputBeat >= 20) {
+                net.send({ t: 'i', l, r, j });
+                lastSentInput = sig;
+                inputBeat = 0;
+            }
+        }
+
+        function updateEffectsOnly() {
+            coins.forEach((c) => { c.bob += 0.1; });
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.15; pt.life--;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 0.8; ft.life--;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+            for (let i = brickBumps.length - 1; i >= 0; i--) {
+                brickBumps[i].timer--;
+                if (brickBumps[i].timer <= 0) brickBumps.splice(i, 1);
+            }
+            if (powBlock.bumpTimer > 0) powBlock.bumpTimer--;
+            if (screenShake > 0) screenShake--;
+        }
+
+        document.getElementById('btn-online-host').onclick = () => hostOnline();
+        document.getElementById('btn-online-join').onclick = () => joinOnline(document.getElementById('online-code-input').value);
+        document.getElementById('btn-online-leave').onclick = () => {
+            leaveOnline();
+            setOnlineStatus('Vous avez quitté le duel en ligne.');
+            renderSetupUI();
+        };
+        document.getElementById('btn-online-copy').onclick = async () => {
+            const link = `${location.origin}${location.pathname}?join=${net.code}`;
+            try { await navigator.clipboard.writeText(link); setOnlineStatus('Lien copié : ' + link); }
+            catch (e) { setOnlineStatus('Lien à partager : ' + link); }
+        };
+
         // Initialisation au chargement
         window.onload = () => {
+            renderSettingsUI();
             renderSetupUI();
+            const joinCode = new URLSearchParams(location.search).get('join');
+            if (joinCode) {
+                document.getElementById('online-code-input').value = joinCode.toUpperCase().slice(0, 5);
+                joinOnline(joinCode);
+            }
         };
     </script>
     <script>
