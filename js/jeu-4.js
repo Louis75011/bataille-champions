@@ -1,0 +1,620 @@
+/**
+ * Rendu graphique : trois niveaux (0 années 90, 1 poussé, 2 flamboyant), propres à chaque appareil.
+ * Toutes les couleurs passées à hexA et glowDot sont au format #rrggbb.
+ */
+function hexA(hex, a) {
+    const n = parseInt(String(hex).slice(1), 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+function glowDot(x, y, r, hex, a) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, hexA(hex, Math.max(0, Math.min(1, a))));
+    g.addColorStop(1, hexA(hex, 0));
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+}
+function drawHeroHalo(cx, cy, look, lvl) {
+    const r = lvl >= 2 ? 58 : 42;
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    g.addColorStop(0, hexA(look.primary, lvl >= 2 ? 0.34 : 0.2));
+    g.addColorStop(1, hexA(look.primary, 0));
+    ctx.save();
+    if (lvl >= 2) ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    ctx.restore();
+}
+// Accessoires portés dans le dos (dessinés avant le corps)
+function heroBack(p, look, lvl, t) {
+    const id = p.hero.id;
+    if (id === 'ocre') {
+        ctx.save();
+        ctx.translate(-12, -2);
+        ctx.rotate(-0.55);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(-2, -30, 4, 32);
+        ctx.fillStyle = look.secondary;
+        ctx.fillRect(-9, -38, 18, 10);
+        ctx.fillStyle = look.visor;
+        ctx.fillRect(-9, -38, 18, 3);
+        if (lvl >= 2) glowDot(0, -33, 16, '#fb923c', 0.5 + 0.2 * Math.sin(t * 6));
+        ctx.restore();
+    } else if (id === 'archer') {
+        const ex = -2 + 18 * Math.cos(Math.PI - 1.0);
+        const ey1 = -2 + 18 * Math.sin(Math.PI - 1.0);
+        const ey2 = -2 + 18 * Math.sin(Math.PI + 1.0);
+        ctx.strokeStyle = '#a16207';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(-2, -2, 18, Math.PI - 1.0, Math.PI + 1.0);
+        ctx.stroke();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey1);
+        ctx.lineTo(ex, ey2);
+        ctx.stroke();
+        ctx.fillStyle = look.secondary;
+        ctx.fillRect(-16, -14, 5, 16);
+        ctx.fillStyle = look.visor;
+        ctx.fillRect(-16, -18, 2, 5);
+        ctx.fillRect(-12, -18, 2, 5);
+    } else if (id === 'argent') {
+        ctx.save();
+        ctx.translate(-9, 4);
+        ctx.rotate(-0.5);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(-2, -34, 4, 28);
+        ctx.fillStyle = look.visor;
+        ctx.fillRect(-7, -8, 14, 3);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(-2, -6, 4, 9);
+        if (lvl >= 2) {
+            const g = (t * 1.3) % 1;
+            glowDot(0, -32 + g * 24, 8, '#ffffff', 0.8 * (1 - Math.abs(g - 0.5) * 2));
+        }
+        ctx.restore();
+    }
+}
+// Accessoires portés devant (dessinés après le corps)
+function heroFront(p, look, lvl, t) {
+    const id = p.hero.id;
+    if (id === 'azur') {
+        ctx.fillStyle = look.secondary;
+        ctx.beginPath();
+        ctx.moveTo(4, -4);
+        ctx.lineTo(16, -4);
+        ctx.lineTo(16, 6);
+        ctx.lineTo(10, 13);
+        ctx.lineTo(4, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = look.visor;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        if (lvl >= 2) {
+            const g = (t * 0.9) % 1;
+            glowDot(6 + g * 8, -2 + g * 10, 6, '#ffffff', 0.8 * (1 - Math.abs(g - 0.5) * 2));
+        }
+    } else if (id === 'carmin') {
+        // Cheveux de flamme : petite crête au niveau 1, brasier animé au niveau 2
+        const n = lvl >= 2 ? 5 : 3;
+        const passes = lvl >= 2
+            ? [['#ef4444', 1, 5], ['#f97316', 0.75, 4], ['#fde047', 0.5, 3]]
+            : [['#f97316', 1, 4], ['#fde047', 0.55, 3]];
+        if (lvl >= 2) glowDot(0, -28, 24, '#f97316', 0.4 + 0.1 * Math.sin(t * 9));
+        passes.forEach(([col, k, w]) => {
+            ctx.fillStyle = col;
+            for (let i = 0; i < n; i++) {
+                const fx = -9 + i * (18 / (n - 1));
+                const base = lvl >= 2 ? 16 : 9;
+                const h = (base + (lvl >= 2 ? 6 : 2) * Math.sin(t * 11 + i * 1.7)) * k;
+                const sway = lvl >= 2 ? Math.sin(t * 9 + i * 2.1) * 3 : 0;
+                ctx.beginPath();
+                ctx.moveTo(fx - w, -20);
+                ctx.quadraticCurveTo(fx - w * 0.4, -20 - h * 0.6, fx + sway, -20 - h);
+                ctx.quadraticCurveTo(fx + w * 0.4, -20 - h * 0.6, fx + w, -20);
+                ctx.closePath();
+                ctx.fill();
+            }
+        });
+    } else if (id === 'jade') {
+        // Baguette de mage : orbe lumineux, étincelles au niveau 2
+        ctx.strokeStyle = '#a16207';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(8, 4);
+        ctx.lineTo(24, -10);
+        ctx.stroke();
+        ctx.fillStyle = look.visor;
+        ctx.beginPath();
+        ctx.arc(24, -10, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        glowDot(24, -10, lvl >= 2 ? 20 : 12, look.visor, (lvl >= 2 ? 0.6 : 0.38) + 0.15 * Math.sin(t * 7));
+        if (lvl >= 2) {
+            for (let i = 0; i < 4; i++) {
+                const a = t * 4 + i * (Math.PI / 2);
+                const r = 10 + 3 * Math.sin(t * 5 + i);
+                glowDot(24 + Math.cos(a) * r, -10 + Math.sin(a) * r * 0.7, 3.5, '#ffffff', 0.9);
+            }
+        }
+    } else if (id === 'violet') {
+        ctx.save();
+        ctx.rotate(Math.max(-0.25, Math.min(0.25, p.vy * 0.03)));
+        ctx.strokeStyle = '#e9d5ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-26, -2);
+        ctx.lineTo(26, -2);
+        ctx.stroke();
+        ctx.fillStyle = look.visor;
+        ctx.fillRect(-29, -5, 4, 6);
+        ctx.fillRect(25, -5, 4, 6);
+        if (lvl >= 2) {
+            glowDot(-27, -2, 10, look.primary, 0.55 + 0.2 * Math.sin(t * 5));
+            glowDot(27, -2, 10, look.primary, 0.55 + 0.2 * Math.cos(t * 5));
+        }
+        ctx.restore();
+    } else if (id === 'archer') {
+        ctx.fillStyle = look.visor;
+        ctx.fillRect(-7, -28, 3, 8);
+        ctx.fillRect(-4, -31, 3, 11);
+    } else if (id === 'argent') {
+        ctx.fillStyle = look.secondary;
+        ctx.fillRect(-3, -30, 6, 6);
+        ctx.fillStyle = look.visor;
+        ctx.fillRect(-1, -33, 2, 4);
+    } else if (id === 'ocre' && lvl >= 2) {
+        glowDot(2, -2, 20, '#fb923c', 0.18 + 0.08 * Math.sin(t * 3));
+    }
+}
+
+function drawHero(p) {
+    if (p.invulnTimer > 0 && Math.floor(p.invulnTimer / 4) % 2 === 0) return;
+
+    const lvl = DISP.gfx;
+    const t = performance.now() / 1000;
+    const look = heroLook(p.hero, p.skin);
+    if (lvl >= 1) drawHeroHalo(p.x + p.w / 2, p.y + p.h / 2, look, lvl);
+
+    ctx.save();
+    ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
+    ctx.scale(p.facing, 1);
+
+    const walkOffset = p.onGround ? Math.sin(p.animFrame) * 3 : -2;
+
+    // Cape / Aura arrière
+    ctx.fillStyle = look.secondary;
+    ctx.fillRect(-14, -10, 8, 22);
+
+    if (lvl >= 1) heroBack(p, look, lvl, t);
+
+    // Corps / Armure
+    ctx.fillStyle = look.primary;
+    ctx.fillRect(-11, -8, 22, 20);
+
+    // Casque
+    ctx.fillStyle = look.primary;
+    ctx.fillRect(-12, -21, 24, 14);
+    // Cimier
+    ctx.fillStyle = look.visor;
+    ctx.fillRect(-4, -25, 10, 4);
+
+    // Visière lumineuse
+    ctx.fillStyle = look.visor;
+    ctx.fillRect(2, -16, 10, 5);
+
+    // Bottes animées
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-9, 12 + walkOffset, 8, 9);
+    ctx.fillRect(2, 12 - walkOffset, 8, 9);
+
+    if (lvl >= 1) heroFront(p, look, lvl, t);
+
+    ctx.restore();
+
+    // Badge joueur au-dessus de la tête
+    ctx.font = 'bold 10px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = p.id === 1 ? '#38bdf8' : '#fb7185';
+    ctx.fillText(p.name, p.x + p.w / 2, p.y - 8);
+}
+
+// Effets autour des monstres (niveaux 1 et 2)
+function drawEnemyFX(e, lvl, t) {
+    const cx = e.x + e.w / 2;
+    const cy = e.y + e.h / 2;
+    if (e.state === 'stunned') {
+        for (let i = 0; i < 3; i++) {
+            const a = t * 5 + i * 2.094;
+            const sx = cx + Math.cos(a) * 14;
+            const sy = cy - 22 + Math.sin(a) * 4;
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(sx - 2, sy - 2, 4, 4);
+            if (lvl >= 2) glowDot(sx, sy, 8, '#fde047', 0.55);
+        }
+    } else if (e.state === 'sliding') {
+        const sgn = (e.vx || e.dir) < 0 ? -1 : 1;
+        ctx.save();
+        ctx.fillStyle = '#38bdf8';
+        for (let k = 1; k <= 3; k++) {
+            ctx.globalAlpha = Math.max(0, 0.26 - k * 0.06);
+            ctx.beginPath();
+            ctx.arc(cx - sgn * k * 14, cy, 15 - k * 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+        if (lvl >= 2) glowDot(cx, cy, 32, '#38bdf8', 0.4);
+    } else if (lvl >= 2) {
+        const col = e.type === 'crabe' ? (e.angry ? '#ef4444' : '#f97316') : (e.type === 'sphere' ? '#a855f7' : '#22c55e');
+        glowDot(cx, cy, 28, col, 0.2);
+    }
+}
+
+// Particules d'ambiance du décor (niveau 2), calculées sans état à partir du temps
+function drawAmbient() {
+    const kind = currentLevel.ambient || 'dust';
+    const t = performance.now() / 1000;
+    ctx.save();
+    for (let i = 0; i < 36; i++) {
+        const a = Math.abs((Math.sin(i * 127.1) * 43758.5453) % 1);
+        const b = Math.abs((Math.sin(i * 311.7) * 12345.678) % 1);
+        const c = Math.abs((Math.sin(i * 74.7) * 9876.543) % 1);
+        let x, y, size, color, alpha;
+        if (kind === 'snow') {
+            x = a * W + Math.sin(t * 0.6 + i) * 18; y = (b * H + t * (18 + c * 22)) % H;
+            size = 1.5 + c * 2.5; color = '#e0f2fe'; alpha = 0.55;
+        } else if (kind === 'ember') {
+            x = a * W + Math.sin(t + i) * 14; y = H - ((b * H + t * (22 + c * 40)) % H);
+            size = 1.5 + c * 2.5; color = c > 0.5 ? '#fb923c' : '#fde047'; alpha = 0.25 + 0.5 * (y / H);
+        } else if (kind === 'stars') {
+            x = a * W; y = b * H;
+            size = 1 + c * 2; color = '#f5d0fe'; alpha = 0.25 + 0.5 * Math.abs(Math.sin(t * 1.5 + i));
+        } else if (kind === 'leaves') {
+            x = (a * W + t * (10 + c * 14)) % W; y = (b * H + t * (14 + c * 16)) % H;
+            size = 2 + c * 2.5; color = c > 0.5 ? '#a3e635' : '#65a30d'; alpha = 0.5;
+        } else if (kind === 'sand') {
+            x = (a * W + t * (40 + c * 60)) % W; y = b * H + Math.sin(t * 2 + i) * 6;
+            size = 1 + c * 1.8; color = '#fde68a'; alpha = 0.35;
+        } else {
+            x = a * W + Math.sin(t * 0.4 + i) * 10; y = (((b * H - t * (6 + c * 10)) % H) + H) % H;
+            size = 1 + c * 2; color = '#94a3b8'; alpha = 0.25;
+        }
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, size, size);
+    }
+    ctx.restore();
+}
+
+function drawVignette(x0, y0, vw, vh) {
+    const cx = x0 + vw / 2;
+    const cy = y0 + vh / 2;
+    const g = ctx.createRadialGradient(cx, cy, Math.min(vw, vh) * 0.45, cx, cy, Math.max(vw, vh) * 0.75);
+    g.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0.45)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x0, y0, vw, vh);
+}
+
+function drawEnemies() {
+    const fxLvl = DISP.gfx;
+    const fxT = performance.now() / 1000;
+    enemies.forEach((e) => {
+        if (fxLvl >= 1) drawEnemyFX(e, fxLvl, fxT);
+        ctx.save();
+        ctx.translate(e.x + e.w / 2, e.y + e.h / 2);
+        if (e.state === 'stunned') {
+            ctx.scale(1, -1); // Retourné sur le dos !
+        } else {
+            ctx.scale(e.dir, 1);
+        }
+
+        if (e.type === 'carapace') {
+            // Carapace verte / dorée
+            ctx.fillStyle = e.state === 'sliding' ? '#38bdf8' : '#22c55e';
+            ctx.beginPath();
+            ctx.roundRect(-15, -12, 30, 22, 8);
+            ctx.fill();
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Tête et pattes si pas en glissade
+            if (e.state !== 'sliding') {
+                ctx.fillStyle = '#fde047';
+                ctx.fillRect(10, -6, 8, 10);
+                const leg = Math.sin(e.animTimer) * 3;
+                ctx.fillRect(-10, 10 + leg, 6, 6);
+                ctx.fillRect(4, 10 - leg, 6, 6);
+            }
+        } else if (e.type === 'crabe') {
+            // Crabe blindé (devient rouge vif quand furieux)
+            ctx.fillStyle = e.angry ? '#ef4444' : '#f97316';
+            ctx.beginPath();
+            ctx.roundRect(-16, -10, 32, 20, 6);
+            ctx.fill();
+            // Pinces
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(-19, -15, 7, 8);
+            ctx.fillRect(12, -15, 7, 8);
+            // Yeux
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-7, -5, 4, 4);
+            ctx.fillRect(4, -5, 4, 4);
+        } else {
+            // Sphère bondissante violette
+            ctx.fillStyle = '#a855f7';
+            ctx.beginPath();
+            ctx.arc(0, 0, 15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#f3e8ff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            // Oeil central
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(2, -4, 6, 6);
+        }
+
+        ctx.restore();
+    });
+}
+
+function drawCoinsAndFX() {
+    // Pièces
+    coins.forEach((c) => {
+        const offsetY = Math.sin(c.bob) * 3;
+        if (DISP.gfx >= 1) glowDot(c.x + c.w / 2, c.y + c.h / 2 + offsetY, DISP.gfx >= 2 ? 28 : 18, '#fbbf24', 0.4);
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.ellipse(c.x + c.w / 2, c.y + c.h / 2 + offsetY, 9, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    });
+
+    // Particules (additives au niveau flamboyant)
+    ctx.save();
+    if (DISP.gfx >= 2) ctx.globalCompositeOperation = 'lighter';
+    particles.forEach((pt) => {
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+    });
+    ctx.restore();
+
+    // Textes flottants
+    floatingTexts.forEach((ft) => {
+        ctx.font = 'bold 11px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x + 16, ft.y);
+    });
+}
+
+function drawHUD() {
+    // Bandeau HUD supérieur semi-transparent
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(0, 0, W, 56);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, 56); ctx.lineTo(W, 56); ctx.stroke();
+
+    const p1 = players[0];
+    const p2 = players[1];
+
+    // HUD Joueur 1 (Gauche)
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 11px "Press Start 2P", monospace';
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText(`${p1.name} • ${p1.hero.name}`, 18, 22);
+
+    ctx.font = 'bold 13px "Press Start 2P", monospace';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(`PTS: ${p1.score}/${TARGET_SCORE}`, 18, 44);
+
+    // Cœurs J1
+    const hearts1 = heartsStr(p1.hearts);
+    ctx.fillStyle = '#fb7185';
+    ctx.fillText(hearts1, 175, 44);
+
+    // Indicateur d'arène au centre
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 10px "Press Start 2P", monospace';
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(currentLevel.name.toUpperCase(), W / 2, 22);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText(`POW: ${powBlock.charges}` + (S.gameSpeed !== 1 ? `  ×${Math.round(S.gameSpeed * 10) / 10}` : ''), W / 2, 43);
+
+    // HUD Joueur 2 / IA (Droite)
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 11px "Press Start 2P", monospace';
+    ctx.fillStyle = '#fb7185';
+    ctx.fillText(`${p2.hero.name} • ${p2.name}`, W - 18, 22);
+
+    ctx.font = 'bold 13px "Press Start 2P", monospace';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(`PTS: ${p2.score}/${TARGET_SCORE}`, W - 18, 44);
+
+    const hearts2 = heartsStr(p2.hearts);
+    ctx.fillStyle = '#fb7185';
+    ctx.fillText(hearts2, W - 175, 44);
+}
+
+/**
+ * Caméra : vue entière, zoom qui suit le joueur local, ou écran partagé (duel local à deux)
+ */
+function currentView() {
+    return VIEWS.find((v) => v.id === DISP.view) || VIEWS[0];
+}
+function followedPlayers() {
+    if (onlineRole === 'guest') return [players[1]];
+    if (onlineRole === 'host' || selectedMode === 'ai') return [players[0]];
+    return players;
+}
+function drawWorld() {
+    drawBackgroundAndArena();
+    drawCoinsAndFX();
+    drawEnemies();
+    players.forEach(drawHero);
+}
+function drawViewport(x0, y0, vw, vh, fx, fy, zoom, shakeX, shakeY) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, y0, vw, vh);
+    ctx.clip();
+    const halfW = vw / zoom / 2;
+    const halfH = vh / zoom / 2;
+    const cx = Math.min(W - halfW, Math.max(halfW, fx));
+    const cy = Math.min(H - halfH, Math.max(halfH, fy));
+    ctx.translate(x0 + vw / 2 + shakeX, y0 + vh / 2 + shakeY);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-cx, -cy);
+    drawWorld();
+    if (DISP.gfx >= 2) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        drawVignette(x0, y0, vw, vh);
+    }
+    ctx.restore();
+}
+function renderFrame() {
+    const view = currentView();
+    const sx = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+    const sy = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+    if (view.id === 'full' || !players.length) {
+        ctx.save();
+        ctx.translate(sx, sy);
+        drawWorld();
+        if (DISP.gfx >= 2) drawVignette(-10, -10, W + 20, H + 20);
+        drawHUD();
+        ctx.restore();
+        return;
+    }
+    const split = view.id === 'split' && selectedMode === '2p' && !onlineRole && players.length === 2;
+    if (split) {
+        // Côte à côte en paysage, l'un au-dessus de l'autre en portrait
+        const side = window.innerWidth >= window.innerHeight;
+        const z = Math.max(1, view.zoom);
+        players.forEach((p, i) => {
+            const fx = p.x + p.w / 2;
+            const fy = p.y + p.h / 2;
+            if (side) drawViewport(i * (W / 2), 0, W / 2, H, fx, fy, z, sx, sy);
+            else drawViewport(0, i * (H / 2), W, H / 2, fx, fy, z, sx, sy);
+        });
+        ctx.fillStyle = '#0b0f19';
+        if (side) ctx.fillRect(W / 2 - 2, 0, 4, H);
+        else ctx.fillRect(0, H / 2 - 2, W, 4);
+    } else {
+        const group = followedPlayers().filter(Boolean);
+        if (!group.length) return;
+        const fx = group.reduce((a, p) => a + p.x + p.w / 2, 0) / group.length;
+        const fy = group.reduce((a, p) => a + p.y + p.h / 2, 0) / group.length;
+        let z = view.zoom;
+        if (group.length > 1) {
+            // Deux joueurs suivis : on dézoome tant qu'ils sont éloignés
+            const xs = group.map((p) => p.x);
+            const ys = group.map((p) => p.y);
+            const spanX = Math.max(...xs) - Math.min(...xs);
+            const spanY = Math.max(...ys) - Math.min(...ys);
+            z = Math.max(1, Math.min(z, W / (spanX + 320), H / (spanY + 260)));
+        }
+        drawViewport(0, 0, W, H, fx, fy, z, sx, sy);
+    }
+    drawHUD();
+}
+
+/**
+ * Boucle principale de jeu : simulation à pas fixe (60 pas par seconde) quel que soit
+ * le taux de rafraîchissement de l'écran, puis rendu.
+ */
+let lastTs = 0;
+let accMs = 0;
+let snapDirty = false;
+
+function stepSim() {
+    pollPads();
+    if (onlineRole === 'guest') {
+        // L'invité ne simule rien : il envoie ses touches et affiche l'état reçu
+        if (gameState === 'playing') sendGuestInput();
+        updateEffectsOnly();
+        return;
+    }
+    if (gameState !== 'playing') return;
+    frameCount++;
+
+    // Apparition périodique des ennemis et pièces (selon les réglages)
+    if (frameCount % Math.max(30, Math.round(currentLevel.spawnInterval / S.spawnRate)) === 0) {
+        spawnEnemy();
+    }
+    if (frameCount % Math.max(60, Math.round(420 / S.coinRate)) === 0) {
+        spawnCoin();
+    }
+
+    updatePlayers();
+    updateEnemies();
+    updateCoinsAndParticles();
+
+    snapDirty = true;
+}
+
+function gameLoop(ts) {
+    if (typeof ts !== 'number') ts = performance.now();
+    if (!lastTs) lastTs = ts;
+    accMs += Math.min(100, ts - lastTs);
+    lastTs = ts;
+    // Vitesse du jeu : multiplie le nombre de pas de simulation par seconde (60 pas à ×1)
+    const stepMs = 1000 / (60 * (S.gameSpeed || 1));
+    let steps = 0;
+    while (accMs >= stepMs && steps < 8) {
+        stepSim();
+        accMs -= stepMs;
+        steps++;
+    }
+    if (steps === 8) accMs = 0;
+    // En ligne, l'hôte n'envoie l'état qu'une fois par image, quelle que soit la vitesse
+    if (snapDirty && onlineRole === 'host') { sendSnapshot(); }
+    snapDirty = false;
+
+    renderFrame();
+
+    animationFrameId = requestAnimationFrame(gameLoop);
+}
+
+/**
+ * ============================================================================
+ * ÉVÉNEMENTS DES BOUTONS DE NAVIGATION
+ * ============================================================================
+ */
+document.getElementById('btn-start-match').onclick = startMatch;
+document.getElementById('btn-rematch').onclick = startMatch;
+
+document.getElementById('btn-next-arena').onclick = () => {
+    if (selectedLevelIndex >= 0) selectedLevelIndex = (currentLevelIndex + 1) % LEVELS.length;
+    startMatch();
+};
+
+const returnToSetup = () => {
+    if (onlineRole === 'host') net.send({ t: 'back' });
+    evQueue = [];
+    gameState = 'menu';
+    if (animationFrameId) cancelAnimationFrame(animationFrameId);
+    document.getElementById('game-screen').classList.add('hidden');
+    document.getElementById('victory-overlay').classList.add('hidden');
+    document.getElementById('btn-menu-return').classList.add('hidden');
+    document.getElementById('setup-screen').classList.remove('hidden');
+    renderSetupUI();
+};
+
+document.getElementById('btn-back-setup').onclick = returnToSetup;
+document.getElementById('btn-menu-return').onclick = returnToSetup;
+
+document.getElementById('btn-mute').onclick = () => {
+    const isMuted = audio.toggleMute();
+    document.getElementById('mute-icon').textContent = isMuted ? '🔇' : '🔊';
+    document.getElementById('mute-label').textContent = isMuted ? 'Son : Coupé' : 'Son : Activé';
+};
