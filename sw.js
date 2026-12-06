@@ -4,12 +4,17 @@
  * - Ressources externes (Tailwind CDN, polices) : servies depuis le cache puis rafraîchies en arrière-plan.
  * Pour forcer une mise à jour chez tous les joueurs, incrémenter VERSION.
  */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = `champions-${VERSION}`;
 const CACHEABLE_HOSTS = ['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'unpkg.com'];
 const SHELL = [
   './',
   'index.html',
+  'js/jeu-1.js',
+  'js/jeu-2.js',
+  'js/jeu-3.js',
+  'js/jeu-4.js',
+  'js/jeu-5.js',
   'manifest.webmanifest',
   'icons/icon.svg'
 ];
