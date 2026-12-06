@@ -1,0 +1,910 @@
+/**
+ * ============================================================================
+ * MOTEUR DE JEU ARCADE 2D (HTML5 CANVAS)
+ * ============================================================================
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const W = 960;
+const H = 640;
+const FLOOR_Y = 584;
+let GRAVITY = 0.52;
+let TARGET_SCORE = 5;
+
+// Duel en ligne : rôle ('host' | 'guest' | null) et événements à rejouer chez l'invité
+let onlineRole = null;
+let evQueue = [];
+let remoteInput = { left: false, right: false, jump: false };
+
+// État global du match
+let gameState = 'menu'; // 'menu', 'playing', 'gameover'
+let animationFrameId = null;
+let frameCount = 0;
+let screenShake = 0;
+
+let currentLevel = LEVELS[0];
+let players = [];
+let enemies = [];
+let coins = [];
+let particles = [];
+let floatingTexts = [];
+let brickBumps = []; // Ondes de choc visuelles sur les briques
+
+// Bloc POW central
+let powBlock = {
+    x: W / 2 - 26,
+    y: 425,
+    w: 52,
+    h: 34,
+    charges: 3,
+    bumpTimer: 0
+};
+
+// Tuyaux d'apparition (haut) et de recyclage (bas)
+const TOP_PIPES = [
+    { x: 0, y: 78, w: 86, h: 46, dir: 1 },
+    { x: W - 86, y: 78, w: 86, h: 46, dir: -1 }
+];
+const BOTTOM_PIPES = [
+    { x: 0, y: FLOOR_Y - 54, w: 76, h: 54, dir: 1 },
+    { x: W - 76, y: FLOOR_Y - 54, w: 76, h: 54, dir: -1 }
+];
+
+// Entrées clavier & tactile
+const keys = {};
+window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && gameState === 'playing') {
+        e.preventDefault();
+    }
+});
+window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+});
+
+// Boutons tactiles mobiles
+const bindTouch = (id, keyCode) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyCode] = true; });
+    el.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyCode] = false; });
+    el.addEventListener('mousedown', () => { keys[keyCode] = true; });
+    el.addEventListener('mouseup', () => { keys[keyCode] = false; });
+    el.addEventListener('mouseleave', () => { keys[keyCode] = false; });
+};
+bindTouch('touch-left', 'KeyA');
+bindTouch('touch-right', 'KeyD');
+bindTouch('touch-jump', 'Space');
+
+/**
+ * Création d'un joueur
+ */
+function createPlayer(id, heroIndex, startX, facing, skin = 0) {
+    const hero = HEROES[heroIndex];
+    return {
+        id,
+        name: id === 1 ? 'J1' : (selectedMode === 'ai' ? 'IA' : 'J2'),
+        hero,
+        skin,
+        x: startX,
+        y: FLOOR_Y - 42,
+        w: 32,
+        h: 42,
+        vx: 0,
+        vy: 0,
+        facing,
+        onGround: false,
+        score: 0,
+        hearts: S.hearts,
+        invulnTimer: 0,
+        stunTimer: 0,
+        animFrame: 0,
+        isAI: id === 2 && selectedMode === 'ai',
+        remote: id === 2 && selectedMode === 'online',
+        aiJumpCooldown: 0
+    };
+}
+
+/**
+ * Initialisation d'une partie
+ */
+function startMatch() {
+    if (selectedMode === 'online' && !(onlineRole === 'host' && net.ready())) {
+        setOnlineStatus("Aucun invité connecté : partagez le code pour lancer le duel.");
+        return;
+    }
+    if (onlineRole === 'guest') return;
+    audio.init();
+    currentLevelIndex = selectedLevelIndex < 0 ? Math.floor(Math.random() * LEVELS.length) : selectedLevelIndex;
+    const themeIdx = selectedThemeIndex === -2 ? Math.floor(Math.random() * LEVELS.length) : selectedThemeIndex;
+    currentLevel = buildLevel(currentLevelIndex, themeIdx);
+    // Deux héros identiques de même coloris : le joueur 2 change de coloris
+    const k1 = p1Skin;
+    let k2 = p2Skin;
+    if (p1HeroIndex === p2HeroIndex && k1 === k2) k2 = (k1 + 1) % SKINS.length;
+    GRAVITY = 0.52 * S.gravity * (currentLevel.gravity || 1);
+    TARGET_SCORE = S.target;
+    evQueue = [];
+    remoteInput = { left: false, right: false, jump: false };
+    players = [
+        createPlayer(1, p1HeroIndex, 220, 1, k1),
+        createPlayer(2, p2HeroIndex, W - 252, -1, k2)
+    ];
+    enemies = [];
+    coins = [];
+    particles = [];
+    floatingTexts = [];
+    brickBumps = [];
+
+    powBlock = {
+        x: W / 2 - 26,
+        y: 420,
+        w: 52,
+        h: 34,
+        charges: S.pow,
+        bumpTimer: 0
+    };
+
+    frameCount = 0;
+    screenShake = 0;
+    lastTs = 0;
+    accMs = 0;
+    gameState = 'playing';
+    ['btn-next-arena', 'btn-rematch'].forEach((id) => document.getElementById(id).classList.remove('hidden'));
+    document.getElementById('btn-back-setup').textContent = 'Changer Héros / Arène';
+
+    document.getElementById('setup-screen').classList.add('hidden');
+    document.getElementById('victory-overlay').classList.add('hidden');
+    document.getElementById('game-screen').classList.remove('hidden');
+    document.getElementById('btn-menu-return').classList.remove('hidden');
+
+    document.getElementById('hud-p2-keys').style.display = selectedMode === '2p' ? 'block' : 'none';
+
+    // Faire apparaître 2 premiers ennemis immédiatement
+    spawnEnemy(1);
+    spawnEnemy(-1);
+
+    if (onlineRole === 'host') {
+        net.send({ t: 'start', lv: currentLevelIndex, th: themeIdx, h1: p1HeroIndex, h2: p2HeroIndex, k1, k2, S });
+    }
+
+    if (animationFrameId) cancelAnimationFrame(animationFrameId);
+    gameLoop();
+}
+
+/**
+ * Apparition des ennemis depuis les tuyaux supérieurs
+ */
+function maxEnemiesNow() {
+    return Math.max(1, Math.round(currentLevel.maxEnemies * S.monsterMax));
+}
+function spawnEnemy(forcedDir = null) {
+    if (enemies.length >= maxEnemiesNow()) return;
+    const dir = forcedDir !== null ? forcedDir : (Math.random() < 0.5 ? 1 : -1);
+    const pipe = dir === 1 ? TOP_PIPES[0] : TOP_PIPES[1];
+
+    // Sélection pondérée des types d'ennemis
+    const rand = Math.random();
+    let type = 'carapace';
+    if (rand > 0.68) type = 'crabe';
+    else if (rand > 0.42) type = 'sphere';
+
+    const baseSpeed = type === 'sphere' ? 2.6 : (type === 'crabe' ? 2.1 : 1.9);
+
+    enemies.push({
+        type,
+        x: dir === 1 ? pipe.x + pipe.w - 10 : pipe.x - 24,
+        y: pipe.y + 10,
+        w: 34,
+        h: 32,
+        vx: dir * baseSpeed,
+        vy: 0,
+        dir,
+        onGround: false,
+        state: 'walk', // 'walk', 'stunned', 'sliding'
+        stunTimer: 0,
+        hp: type === 'crabe' ? 2 : 1,
+        angry: false,
+        kickedBy: null,
+        animTimer: 0
+    });
+}
+
+/**
+ * Apparition de pièces bonus
+ */
+function spawnCoin() {
+    if (coins.length >= 3) return;
+    const plat = currentLevel.platforms[Math.floor(Math.random() * currentLevel.platforms.length)];
+    const cx = plat.x + 24 + Math.random() * Math.max(20, plat.w - 48);
+    coins.push({
+        x: cx,
+        y: plat.y - 28,
+        w: 20,
+        h: 24,
+        life: Math.round(600 * S.coinLife),
+        bob: Math.random() * Math.PI * 2
+    });
+}
+
+/**
+ * Effets visuels : particules et textes flottants
+ */
+function addParticles(x, y, color, count = 10, speed = 4) {
+    if (onlineRole === 'host') evQueue.push({ p: [Math.round(x), Math.round(y), color, count, speed] });
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const mag = (0.3 + Math.random() * 0.7) * speed;
+        particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * mag,
+            vy: Math.sin(angle) * mag - 1.5,
+            size: 3 + Math.random() * 4,
+            color,
+            life: 22 + Math.random() * 14
+        });
+    }
+}
+
+function addFloatingText(x, y, text, color = '#fde047') {
+    if (onlineRole === 'host') evQueue.push({ f: [Math.round(x), Math.round(y), text, color] });
+    floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        life: 55
+    });
+}
+
+/**
+ * Enveloppement horizontal de l'écran (Wrap-around)
+ */
+function wrapEntity(ent) {
+    if (ent.x + ent.w / 2 < 0) {
+        ent.x = W - ent.w / 2;
+    } else if (ent.x + ent.w / 2 > W) {
+        ent.x = -ent.w / 2;
+    }
+}
+
+/**
+ * Collision AABB standard
+ */
+function checkAABB(a, b) {
+    return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+    );
+}
+
+/**
+ * Frappe d'une plateforme par le dessous (Onde de choc)
+ */
+function triggerPlatformBump(player, plat, hitX) {
+    audio.bump();
+    if (onlineRole === 'host') evQueue.push({ b: [Math.round(hitX), plat.y, player.hero.bumpRadius] });
+    brickBumps.push({
+        x: hitX,
+        y: plat.y,
+        radius: player.hero.bumpRadius,
+        timer: 14
+    });
+    addParticles(hitX, plat.y, currentLevel.brickHighlight, 8, 3);
+
+    // Vérifier tous les ennemis posés sur cette plateforme à portée
+    enemies.forEach((enemy) => {
+        const enemyCenterX = enemy.x + enemy.w / 2;
+        const onThisPlat = Math.abs((enemy.y + enemy.h) - plat.y) < 14;
+        // Gérer aussi le wrap-around proche des bords
+        let dx = Math.abs(enemyCenterX - hitX);
+        if (dx > W / 2) dx = W - dx;
+
+        if (onThisPlat && dx <= player.hero.bumpRadius + enemy.w / 2) {
+            bumpEnemy(enemy, player);
+        }
+    });
+}
+
+/**
+ * Logique de renversement / étourdissement d'un ennemi
+ */
+function bumpEnemy(enemy, player) {
+    enemy.vy = -6.5;
+    if (enemy.state === 'stunned') {
+        // Un second coup par dessous remet l'ennemi sur pied (règle arcade classique)
+        enemy.state = 'walk';
+        enemy.stunTimer = 0;
+        enemy.vx = enemy.dir * (enemy.angry ? 3.2 : 2.0);
+        addFloatingText(enemy.x, enemy.y - 10, 'RELEVÉ !', '#94a3b8');
+        return;
+    }
+
+    if (enemy.type === 'crabe' && enemy.hp > 1 && !enemy.angry) {
+        enemy.hp = 1;
+        enemy.angry = true;
+        enemy.vx = enemy.dir * 3.3;
+        audio.stun();
+        addParticles(enemy.x + enemy.w / 2, enemy.y, '#ef4444', 10, 3.5);
+        addFloatingText(enemy.x, enemy.y - 12, 'FURIEUX !', '#f87171');
+    } else {
+        enemy.state = 'stunned';
+        enemy.stunTimer = Math.round(S.stun * 60);
+        enemy.vx = 0;
+        audio.stun();
+        addParticles(enemy.x + enemy.w / 2, enemy.y, '#fde047', 12, 4);
+        addFloatingText(enemy.x, enemy.y - 12, 'ÉTOURDI !', '#fde047');
+    }
+}
+
+/**
+ * Déclenchement du Bloc POW central
+ */
+function triggerPowBlock(player) {
+    if (powBlock.charges <= 0) return;
+    powBlock.charges--;
+    powBlock.bumpTimer = 15;
+    screenShake = 16;
+    audio.pow();
+    addParticles(powBlock.x + powBlock.w / 2, powBlock.y + powBlock.h / 2, '#38bdf8', 22, 6);
+    addFloatingText(powBlock.x, powBlock.y - 15, 'POW !!', '#38bdf8');
+
+    // Étourdit tous les ennemis au sol
+    enemies.forEach((enemy) => {
+        if (enemy.onGround && enemy.state === 'walk') {
+            enemy.vy = -7;
+            enemy.state = 'stunned';
+            enemy.stunTimer = Math.round(S.stun * 60);
+            enemy.vx = 0;
+        }
+    });
+}
+
+/**
+ * Attribution de points et vérification de victoire
+ */
+function awardPoint(player, reasonText = '+1 PT') {
+    player.score++;
+    addFloatingText(player.x, player.y - 24, reasonText, '#4ade80');
+    checkVictoryCondition();
+}
+
+function damagePlayer(target, attacker = null) {
+    if (target.invulnTimer > 0) return;
+    target.hearts--;
+    target.invulnTimer = Math.round(S.invuln * 60);
+    target.vy = -7.5;
+    screenShake = 10;
+    audio.hurt();
+    addParticles(target.x + target.w / 2, target.y + target.h / 2, '#f43f5e', 18, 5);
+    addFloatingText(target.x, target.y - 20, '-1 ♥', '#f43f5e');
+
+    if (attacker && attacker.id !== target.id) {
+        awardPoint(attacker, '+1 KO !');
+    }
+    checkVictoryCondition();
+}
+
+function checkVictoryCondition() {
+    if (gameState !== 'playing') return;
+    const p1 = players[0];
+    const p2 = players[1];
+
+    let winner = null;
+    let reason = '';
+
+    if (p1.score >= TARGET_SCORE) {
+        winner = p1;
+        reason = `${p1.hero.name} atteint ${TARGET_SCORE} points !`;
+    } else if (p2.score >= TARGET_SCORE) {
+        winner = p2;
+        reason = `${p2.hero.name} atteint ${TARGET_SCORE} points !`;
+    } else if (p1.hearts <= 0) {
+        winner = p2;
+        reason = `${p1.hero.name} n'a plus de cœurs !`;
+    } else if (p2.hearts <= 0) {
+        winner = p1;
+        reason = `${p2.hero.name} n'a plus de cœurs !`;
+    }
+
+    if (winner) {
+        gameState = 'gameover';
+        audio.win();
+        const titleEl = document.getElementById('victory-title');
+        const subEl = document.getElementById('victory-subtitle');
+        titleEl.textContent = `VICTOIRE DE ${winner.name} (${winner.hero.name.toUpperCase()}) !`;
+        titleEl.className = `font-arcade text-lg sm:text-2xl mb-2 leading-relaxed ${winner.id === 1 ? 'text-sky-400' : 'text-rose-400'}`;
+        subEl.textContent = `${reason} - Score : ${p1.score} à ${p2.score}`;
+        document.getElementById('victory-overlay').classList.remove('hidden');
+        if (onlineRole === 'host') {
+            net.send({ t: 'over', title: titleEl.textContent, w: winner.id, sub: subEl.textContent });
+        }
+    }
+}
+
+/**
+ * Intelligence Artificielle tactique pour le mode 1 Joueur vs IA
+ */
+function computeAIInputs(ai) {
+    const input = { left: false, right: false, jump: false };
+    if (ai.aiJumpCooldown > 0) ai.aiJumpCooldown--;
+
+    // 1. Priorité : Éviter un ennemi glissant ou dangereux très proche
+    for (const e of enemies) {
+        const dx = (e.x + e.w / 2) - (ai.x + ai.w / 2);
+        const dy = Math.abs(e.y - ai.y);
+        if (dy < 45 && Math.abs(dx) < 85) {
+            if (e.state === 'sliding' || e.state === 'walk') {
+                if (ai.onGround && ai.aiJumpCooldown === 0) {
+                    input.jump = true;
+                    ai.aiJumpCooldown = 28;
+                }
+                if (dx > 0) input.left = true;
+                else input.right = true;
+                return input;
+            }
+        }
+    }
+
+    // 2. Chercher une cible : ennemi étourdi à pousser, sinon ennemi à frapper par dessous, sinon pièce
+    let targetX = W / 2;
+    let targetY = FLOOR_Y;
+    let action = 'patrol';
+
+    const stunned = enemies.find(e => e.state === 'stunned');
+    if (stunned) {
+        targetX = stunned.x + stunned.w / 2;
+        targetY = stunned.y;
+        action = 'kick';
+    } else if (enemies.length > 0) {
+        // Choisir l'ennemi le plus proche
+        let best = enemies[0];
+        let bestDist = 9999;
+        for (const e of enemies) {
+            const d = Math.hypot(e.x - ai.x, e.y - ai.y);
+            if (d < bestDist) {
+                bestDist = d;
+                best = e;
+            }
+        }
+        targetX = best.x + best.w / 2;
+        targetY = best.y + 52; // Se placer juste sous la plateforme de l'ennemi
+        action = 'bump';
+    } else if (coins.length > 0) {
+        targetX = coins[0].x;
+        targetY = coins[0].y;
+    }
+
+    // Déplacement horizontal vers la cible (avec gestion simple du wrap-around)
+    let diffX = targetX - (ai.x + ai.w / 2);
+    if (diffX > W / 2) diffX -= W;
+    if (diffX < -W / 2) diffX += W;
+
+    if (diffX < -14) input.left = true;
+    else if (diffX > 14) input.right = true;
+
+    // Saut si la cible est plus haute ou si on est juste sous un ennemi à frapper
+    if (ai.onGround && ai.aiJumpCooldown === 0) {
+        if (action === 'bump' && Math.abs(diffX) < 35 && ai.y > targetY - 15 && ai.y < targetY + 85) {
+            input.jump = true;
+            ai.aiJumpCooldown = 25;
+        } else if (targetY < ai.y - 45 && Math.abs(diffX) < 140) {
+            input.jump = true;
+            ai.aiJumpCooldown = 30;
+        }
+    }
+
+    return input;
+}
+
+/**
+ * Mise à jour de la physique des joueurs
+ */
+function updatePlayers() {
+    players.forEach((p) => {
+        if (p.invulnTimer > 0) p.invulnTimer--;
+
+        // Lecture des commandes
+        let moveLeft = false;
+        let moveRight = false;
+        let wantJump = false;
+
+        if (p.isAI) {
+            const delay = [1, 10, 2, 1][Math.round(S.aiLevel)] || 2;
+            if (!p.aiCmd || frameCount % delay === 0) p.aiCmd = computeAIInputs(p);
+            moveLeft = p.aiCmd.left;
+            moveRight = p.aiCmd.right;
+            wantJump = p.aiCmd.jump;
+        } else if (p.remote) {
+            moveLeft = remoteInput.left;
+            moveRight = remoteInput.right;
+            wantJump = remoteInput.jump;
+        } else if (p.id === 1) {
+            const arrows = selectedMode === 'online';
+            const pd = padNow[0];
+            moveLeft = keys['KeyA'] || keys['KeyQ'] || (arrows && keys['ArrowLeft']) || !!(pd && pd.l);
+            moveRight = keys['KeyD'] || (arrows && keys['ArrowRight']) || !!(pd && pd.r);
+            wantJump = keys['KeyW'] || keys['KeyZ'] || keys['Space'] || (arrows && (keys['ArrowUp'] || keys['Enter'])) || !!(pd && pd.j);
+        } else {
+            const pd = padNow[1];
+            moveLeft = keys['ArrowLeft'] || !!(pd && pd.l);
+            moveRight = keys['ArrowRight'] || !!(pd && pd.r);
+            wantJump = keys['ArrowUp'] || keys['Enter'] || !!(pd && pd.j);
+        }
+
+        // Accélération horizontale et friction (adaptée à l'arène, ex: glace)
+        if (moveLeft) {
+            p.vx -= currentLevel.accel;
+            p.facing = -1;
+        }
+        if (moveRight) {
+            p.vx += currentLevel.accel;
+            p.facing = 1;
+        }
+
+        // Limite de vitesse max du héros
+        const maxSpeed = p.hero.speed * S.playerSpeed;
+        if (p.vx > maxSpeed) p.vx = maxSpeed;
+        if (p.vx < -maxSpeed) p.vx = -maxSpeed;
+
+        if (!moveLeft && !moveRight) {
+            p.vx *= currentLevel.friction;
+            if (Math.abs(p.vx) < 0.1) p.vx = 0;
+        }
+
+        // Saut
+        if (wantJump && p.onGround) {
+            p.vy = p.hero.jumpForce * S.jumpPower;
+            p.onGround = false;
+            audio.jump();
+            addParticles(p.x + p.w / 2, p.y + p.h, '#cbd5e1', 5, 2);
+        }
+
+        // Gravité
+        p.vy += GRAVITY;
+        if (p.vy > 13) p.vy = 13;
+
+        // Déplacement horizontal + wrap
+        p.x += p.vx;
+        wrapEntity(p);
+
+        // Déplacement vertical & collisions plateformes
+        const prevY = p.y;
+        p.y += p.vy;
+        p.onGround = false;
+
+        // Collision avec le sol principal
+        if (p.y + p.h >= FLOOR_Y) {
+            p.y = FLOOR_Y - p.h;
+            p.vy = 0;
+            p.onGround = true;
+        }
+
+        // Collision avec le Bloc POW central
+        if (powBlock.charges > 0 && checkAABB(p, powBlock)) {
+            if (p.vy < 0 && prevY >= powBlock.y + powBlock.h - 8) {
+                p.y = powBlock.y + powBlock.h;
+                p.vy = 1.5;
+                triggerPowBlock(p);
+            } else if (p.vy > 0 && prevY + p.h <= powBlock.y + 10) {
+                p.y = powBlock.y - p.h;
+                p.vy = 0;
+                p.onGround = true;
+            }
+        }
+
+        // Collisions avec les plateformes de briques
+        for (const plat of currentLevel.platforms) {
+            if (checkAABB(p, plat)) {
+                // Atterrissage par le dessus
+                if (p.vy >= 0 && prevY + p.h <= plat.y + 12) {
+                    p.y = plat.y - p.h;
+                    p.vy = 0;
+                    p.onGround = true;
+                }
+                // Frappe par le dessous avec la tête !
+                else if (p.vy < 0 && prevY >= plat.y + plat.h - 12) {
+                    p.y = plat.y + plat.h;
+                    p.vy = 2.0;
+                    triggerPlatformBump(p, plat, p.x + p.w / 2);
+                }
+            }
+        }
+
+        if (Math.abs(p.vx) > 0.4) p.animFrame += 0.25;
+        else p.animFrame = 0;
+    });
+
+    // Rebond amical si les deux joueurs se percutent en l'air
+    if (players.length === 2 && checkAABB(players[0], players[1])) {
+        const p1 = players[0];
+        const p2 = players[1];
+        const push = p1.x < p2.x ? -3.5 : 3.5;
+        p1.vx = push;
+        p2.vx = -push;
+        audio.bump();
+    }
+}
+
+/**
+ * Mise à jour des ennemis et interactions
+ */
+function updateEnemies() {
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.animTimer += 0.15;
+
+        // Gestion de l'étourdissement
+        if (e.state === 'stunned') {
+            e.stunTimer--;
+            e.vx *= 0.85;
+            if (e.stunTimer <= 0) {
+                e.state = 'walk';
+                e.vx = e.dir * (e.angry ? 3.2 : 2.0);
+            }
+        }
+
+        // Gravité
+        e.vy += GRAVITY;
+        if (e.vy > 12) e.vy = 12;
+
+        e.x += (e.state === 'sliding' ? e.vx : e.vx * S.monsterSpeed);
+        wrapEntity(e);
+
+        const prevY = e.y;
+        e.y += e.vy;
+        e.onGround = false;
+
+        // Sol principal
+        if (e.y + e.h >= FLOOR_Y) {
+            e.y = FLOOR_Y - e.h;
+            e.onGround = true;
+            if (e.type === 'sphere' && e.state === 'walk') {
+                e.vy = -8.2; // La sphère rebondit en continu
+                e.onGround = false;
+            } else {
+                e.vy = 0;
+            }
+        }
+
+        // Plateformes
+        for (const plat of currentLevel.platforms) {
+            if (e.vy >= 0 && prevY + e.h <= plat.y + 12 && checkAABB(e, plat)) {
+                e.y = plat.y - e.h;
+                e.onGround = true;
+                if (e.type === 'sphere' && e.state === 'walk') {
+                    e.vy = -8.2;
+                    e.onGround = false;
+                } else {
+                    e.vy = 0;
+                }
+            }
+        }
+
+        // Recyclage par les tuyaux du bas vers le haut (mécanique emblématique)
+        if (e.onGround && e.y + e.h >= FLOOR_Y - 2 && e.state === 'walk') {
+            for (const bPipe of BOTTOM_PIPES) {
+                if (checkAABB(e, bPipe)) {
+                    const topPipe = bPipe.dir === 1 ? TOP_PIPES[0] : TOP_PIPES[1];
+                    e.x = bPipe.dir === 1 ? topPipe.x + topPipe.w - 10 : topPipe.x - 24;
+                    e.y = topPipe.y + 10;
+                    e.dir = bPipe.dir;
+                    e.vx = e.dir * (e.angry ? 3.3 : 2.1);
+                    addParticles(bPipe.x + bPipe.w / 2, bPipe.y + 20, currentLevel.pipeHighlight, 6, 2);
+                }
+            }
+        }
+
+        // Collision d'un ennemi glissant avec d'autres ennemis (Combo !)
+        if (e.state === 'sliding') {
+            for (let j = enemies.length - 1; j >= 0; j--) {
+                if (i === j) continue;
+                const other = enemies[j];
+                if (checkAABB(e, other)) {
+                    addParticles(other.x + other.w / 2, other.y + other.h / 2, '#fb923c', 14, 4.5);
+                    audio.kick();
+                    if (e.kickedBy) {
+                        awardPoint(e.kickedBy, '+1 COMBO !');
+                    }
+                    enemies.splice(j, 1);
+                    if (j < i) i--;
+                }
+            }
+        }
+
+        // Interactions Joueurs <-> Ennemis
+        let enemyRemoved = false;
+        for (const p of players) {
+            if (checkAABB(p, e)) {
+                if (e.state === 'stunned') {
+                    // Le joueur donne un coup de pied dans l'ennemi étourdi !
+                    const kickDir = (e.x + e.w / 2) >= (p.x + p.w / 2) ? 1 : -1;
+                    e.state = 'sliding';
+                    e.vx = kickDir * 8.2;
+                    e.vy = -2.5;
+                    e.kickedBy = p;
+                    e.stunTimer = 160;
+                    audio.kick();
+                    addParticles(e.x + e.w / 2, e.y + e.h / 2, '#38bdf8', 12, 4);
+                    awardPoint(p, '+1 ÉJECTÉ !');
+                } else if (e.state === 'sliding') {
+                    // Un ennemi glissant blesse l'adversaire (mais pas celui qui vient de le lancer pendant 20 frames)
+                    if (e.kickedBy && e.kickedBy.id === p.id && Math.abs(e.x - p.x) < 42) {
+                        // Protection courte au moment du tir
+                    } else {
+                        damagePlayer(p, e.kickedBy);
+                    }
+                } else {
+                    // Contact direct avec un monstre actif : le joueur perd un cœur
+                    damagePlayer(p, null);
+                    e.dir *= -1;
+                    e.vx = -e.vx;
+                }
+            }
+        }
+
+        // Supprimer un projectile glissant après un tour complet ou s'il sort après combo
+        if (!enemyRemoved && e.state === 'sliding') {
+            e.stunTimer--;
+            if (e.stunTimer < -160) {
+                addParticles(e.x + e.w / 2, e.y + e.h / 2, '#cbd5e1', 8, 3);
+                enemies.splice(i, 1);
+            }
+        }
+    }
+}
+
+/**
+ * Mise à jour des pièces et particules
+ */
+function updateCoinsAndParticles() {
+    for (let i = coins.length - 1; i >= 0; i--) {
+        const c = coins[i];
+        c.life--;
+        c.bob += 0.1;
+        if (c.life <= 0) {
+            coins.splice(i, 1);
+            continue;
+        }
+        for (const p of players) {
+            if (checkAABB(p, c)) {
+                audio.coin();
+                addParticles(c.x + c.w / 2, c.y + c.h / 2, '#fde047', 10, 3.5);
+                awardPoint(p, '+1 PIÈCE !');
+                coins.splice(i, 1);
+                break;
+            }
+        }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.15;
+        pt.life--;
+        if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 0.8;
+        ft.life--;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    for (let i = brickBumps.length - 1; i >= 0; i--) {
+        brickBumps[i].timer--;
+        if (brickBumps[i].timer <= 0) brickBumps.splice(i, 1);
+    }
+
+    if (powBlock.bumpTimer > 0) powBlock.bumpTimer--;
+    if (screenShake > 0) screenShake--;
+}
+
+/**
+ * ============================================================================
+ * RENDU PIXEL-ART PROCÉDURAL SUR CANVAS
+ * ============================================================================
+ */
+function drawBackgroundAndArena() {
+    // Dégradé de fond
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, currentLevel.bgTop);
+    grad.addColorStop(1, currentLevel.bgBottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Grille rétro subtile en arrière-plan
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 32) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 0; y < H; y += 32) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    if (DISP.gfx >= 2) drawAmbient();
+
+    // Sol principal pavé
+    ctx.fillStyle = currentLevel.brickShadow;
+    ctx.fillRect(0, FLOOR_Y, W, H - FLOOR_Y);
+    ctx.fillStyle = currentLevel.brickColor;
+    ctx.fillRect(0, FLOOR_Y, W, 10);
+    for (let x = 0; x < W; x += 32) {
+        ctx.fillStyle = currentLevel.brickHighlight;
+        ctx.fillRect(x + 2, FLOOR_Y + 2, 28, 3);
+        ctx.strokeStyle = '#090d16';
+        ctx.strokeRect(x, FLOOR_Y + 10, 32, 22);
+    }
+
+    // Plateformes de briques (avec effet de soulèvement lorsqu'elles sont frappées)
+    for (const plat of currentLevel.platforms) {
+        const tileW = 24;
+        const cols = Math.floor(plat.w / tileW);
+        for (let c = 0; c < cols; c++) {
+            const bx = plat.x + c * tileW;
+            let by = plat.y;
+
+            // Décalage vertical si une onde de choc est proche
+            for (const bump of brickBumps) {
+                const dist = Math.abs((bx + tileW / 2) - bump.x);
+                if (Math.abs(plat.y - bump.y) < 5 && dist < bump.radius) {
+                    by -= Math.sin((bump.timer / 14) * Math.PI) * 9 * (1 - dist / bump.radius);
+                }
+            }
+
+            ctx.fillStyle = currentLevel.brickColor;
+            ctx.fillRect(bx, by, tileW - 1, plat.h);
+            ctx.fillStyle = currentLevel.brickHighlight;
+            ctx.fillRect(bx, by, tileW - 1, 4);
+            ctx.fillStyle = currentLevel.brickShadow;
+            ctx.fillRect(bx, by + plat.h - 4, tileW - 1, 4);
+        }
+    }
+
+    // Bloc POW central
+    if (powBlock.charges > 0) {
+        const py = powBlock.y - (powBlock.bumpTimer > 0 ? 8 : 0);
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(powBlock.x, py, powBlock.w, powBlock.h);
+        ctx.strokeStyle = '#bae6fd';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(powBlock.x, py, powBlock.w, powBlock.h);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 13px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('POW', powBlock.x + powBlock.w / 2, py + 21);
+
+        // Indicateur de charges restantes
+        for (let c = 0; c < powBlock.charges; c++) {
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(powBlock.x + 10 + c * 12, py + powBlock.h + 4, 8, 4);
+        }
+    }
+
+    // Tuyaux (Haut & Bas)
+    const drawPipe = (pipe) => {
+        ctx.fillStyle = currentLevel.pipeColor;
+        ctx.fillRect(pipe.x, pipe.y, pipe.w, pipe.h);
+        ctx.fillStyle = currentLevel.pipeHighlight;
+        ctx.fillRect(pipe.x, pipe.y + 5, pipe.w, 8);
+        ctx.strokeStyle = '#052e16';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(pipe.x, pipe.y, pipe.w, pipe.h);
+
+        // Embout du tuyau
+        const lipX = pipe.dir === 1 ? pipe.x + pipe.w - 14 : pipe.x;
+        ctx.fillStyle = currentLevel.pipeColor;
+        ctx.fillRect(lipX, pipe.y - 4, 14, pipe.h + 8);
+        ctx.strokeRect(lipX, pipe.y - 4, 14, pipe.h + 8);
+    };
+    TOP_PIPES.forEach(drawPipe);
+    BOTTOM_PIPES.forEach(drawPipe);
+}
