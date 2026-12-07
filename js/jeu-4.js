@@ -472,6 +472,9 @@ function drawWorld() {
     players.forEach((p) => { if (!(p.out > 0)) drawHero(p); });
     if (teamMatch) drawTeamTop();
 }
+// Camera of each viewport of the last frame, read by the on-screen tutorial (js/guide.js)
+let frameCameras = [];
+
 function drawViewport(x0, y0, vw, vh, fx, fy, zoom, shakeX, shakeY) {
     ctx.save();
     ctx.beginPath();
@@ -481,6 +484,7 @@ function drawViewport(x0, y0, vw, vh, fx, fy, zoom, shakeX, shakeY) {
     const halfH = vh / zoom / 2;
     const cx = Math.min(W - halfW, Math.max(halfW, fx));
     const cy = Math.min(H - halfH, Math.max(halfH, fy));
+    frameCameras.push({ x0, y0, vw, vh, cx, cy, zoom });
     ctx.translate(x0 + vw / 2 + shakeX, y0 + vh / 2 + shakeY);
     ctx.scale(zoom, zoom);
     ctx.translate(-cx, -cy);
@@ -499,7 +503,9 @@ function renderFrame() {
     const view = currentView();
     const sx = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
     const sy = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+    frameCameras = [];
     if (view.id === 'full' || !players.length) {
+        frameCameras.push({ x0: 0, y0: 0, vw: W, vh: H, cx: W / 2, cy: H / 2, zoom: 1 });
         ctx.save();
         ctx.translate(sx, sy);
         drawWorld();

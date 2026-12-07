@@ -300,6 +300,7 @@ function startTeamMatch() {
 
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
     gameLoop();
+    guideFirstMatch();
 }
 
 function teamSay(text, color = '#fde047') {

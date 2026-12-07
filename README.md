@@ -19,6 +19,14 @@ Frappez le dessous des plateformes pour renverser les monstres, puis poussez-les
 - **Intro** au démarrage (deux signatures animées), qui se passe d'une touche, d'un clic, d'un toucher ou d'un bouton de manette, et se désactive dans le menu (case « Afficher l'intro au démarrage »).
 - **Manettes** (Gamepad API) : première manette = joueur 1, seconde = joueur 2, côte à côte sur le même écran. Croix ou stick pour se déplacer, A/B/X/Y pour sauter, Start pour la pause. Dans les menus, la croix (ou le stick) déplace la sélection et A valide (A lance ou relance la partie) ; au clavier, les flèches et Entrée font de même.
 
+## Comment jouer
+
+À la **première partie**, trois ou quatre bulles s'affichent sur l'écran de jeu : où est votre héros, quoi presser, comment marquer et le piège à éviter. La partie est figée tant qu'elles sont là ; « Passer » les ferme (aussi Échap ou B). Le duel, la Défense de zone et la Capture du drapeau ont chacun leurs bulles, montrées une fois par appareil, jamais au lancement d'un duel en ligne.
+
+- Bouton **Comment jouer** sur l'écran titre : un tour d'horizon, puis l'aide à l'écran revient à la partie suivante.
+- Menu pause, entrée **Comment jouer** : les bulles de l'écran où l'on se trouve. En ligne, comme pour le menu, seul l'hôte fige la partie.
+- Les commandes nommées sont celles de l'appareil utilisé (clavier, manette ou tactile).
+
 ## Modes en équipe : Défense de zone et Capture du drapeau
 
 Depuis l'écran titre, bloc « Modes en équipe ». Un écran de préparation permet de choisir le mode, le format (**1 contre 1** ou **2 contre 2**), l'arène, et qui occupe chaque place (Joueur 1, Joueur 2 ou IA), chaque humain choisissant son héros : J1 contre J2, J1 contre l'IA, J1 et J2 ensemble contre deux IA, J1 et IA contre J2 et IA. Équipes **Azur** et **Rubis**. Ces modes se jouent **sur un seul appareil**, pas en ligne. Au tactile, un seul joueur (J1).
@@ -45,7 +53,7 @@ Menu pause, entrée **Sauvegarde** : un code à copier pour emporter records, r�
 
 ## Pause et réglages
 
-`Échap`, `Start` à la manette ou le bouton pause en haut à gauche ouvrent le menu commun de la salle de jeux : reprendre, volume des bruitages (le jeu n'a pas de musique), difficulté, plein écran, records, sauvegarde, commandes, retour au titre, salle de jeux. La partie est entièrement figée pendant ce temps.
+`Échap`, `Start` à la manette ou le bouton pause en haut à gauche ouvrent le menu commun de la salle de jeux : reprendre, comment jouer, volume des bruitages (le jeu n'a pas de musique), difficulté, plein écran, records, sauvegarde, commandes, retour au titre, salle de jeux. La partie est entièrement figée pendant ce temps.
 
 - La **difficulté** (Facile, Normal, Difficile) est le même réglage que le curseur « Difficulté (IA) » du menu principal : elle concerne le duel contre l'IA et l'IA des modes en équipe.
 - Le bouton « Son » coupe tout ; son état et le volume sont mémorisés.
@@ -110,6 +118,7 @@ Le service worker exige `http://localhost` ou HTTPS : ouvrir le fichier directem
 index.html              la page (HTML et CSS) : menu, intro, écran de jeu
 js/socle.js             menu commun « Salle de jeux » (copie à l'identique, ne pas modifier ici)
 js/jeu-1.js ... jeu-6.js  le jeu en six morceaux chargés dans l'ordre (audio, données, réglages, moteur, rendu, entrées, duel en ligne, menu commun)
+js/guide.js             bulles « Comment jouer » (textes et cibles de chaque écran)
 js/records.js           records et « Nouveau record ! »
 js/equipes_ia.js        IA des modes en équipe (déplacements entre plateformes, rôles)
 js/equipes.js           Défense de zone et Capture du drapeau

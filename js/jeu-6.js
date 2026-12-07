@@ -70,7 +70,8 @@ const salleOptions = {
     canOpenByPad: () => !introActive && performance.now() - introEndedAt > 300,
     button: { top: '10px', left: '10px', position: 'absolute' },
     saveKeys: [SETTINGS_KEY, DISPLAY_KEY, SOUND_KEY, TEAM_KEY],
-    records: recordRows
+    records: recordRows,
+    guide: () => guideSteps()
 };
 
 // The common menu has no setter for the difficulty: the game level is written to its

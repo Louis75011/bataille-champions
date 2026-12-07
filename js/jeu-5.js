@@ -645,6 +645,7 @@ function sendSnapshot() {
 
 // ----- Invité : réception et affichage -----
 function startGuestMatch(m) {
+    if (Salle.isOpen()) Salle.close(); // a menu or bubbles left open must not hide the duel
     audio.init();
     S = sanitizeSettings(m.S);
     currentLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, (Number(m.lv) | 0)));

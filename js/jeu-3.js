@@ -178,6 +178,7 @@ function startMatch() {
 
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
     gameLoop();
+    guideFirstMatch(); // after the first frame: the bubbles point at what is drawn
 }
 
 /**
