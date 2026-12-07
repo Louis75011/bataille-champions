@@ -3,10 +3,14 @@
  * SYNTHÉTISEUR AUDIO RÉTRO (WEB AUDIO API) - Zéro dépendance externe
  * ============================================================================
  */
+const SOUND_KEY = 'bataille-champions-son-v1';
+
 class RetroAudio {
     constructor() {
         this.ctx = null;
         this.muted = false;
+        this.level = 1; // effects volume from the pause menu, 1 = original loudness
+        try { this.muted = localStorage.getItem(SOUND_KEY) === 'coupe'; } catch (e) { /* storage unavailable */ }
     }
 
     init() {
@@ -19,13 +23,18 @@ class RetroAudio {
         }
     }
 
+    setMuted(muted) {
+        this.muted = muted;
+        try { localStorage.setItem(SOUND_KEY, muted ? 'coupe' : 'actif'); } catch (e) { /* storage unavailable */ }
+    }
+
     toggleMute() {
-        this.muted = !this.muted;
+        this.setMuted(!this.muted);
         return this.muted;
     }
 
     playTone(freq, endFreq, duration, type = 'square', volume = 0.12) {
-        if (this.muted) return;
+        if (this.muted || this.level <= 0) return;
         try {
             this.init();
             const osc = this.ctx.createOscillator();
@@ -35,7 +44,7 @@ class RetroAudio {
             if (endFreq !== freq) {
                 osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), this.ctx.currentTime + duration);
             }
-            gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+            gain.gain.setValueAtTime(volume * this.level, this.ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
             osc.connect(gain);
             gain.connect(this.ctx.destination);
@@ -214,12 +223,12 @@ const LEVELS = [
         maxEnemies: 5,
         platforms: [
             // Étage supérieur (gauche et droite)
-            { x: 0, y: 170, w: 360, h: 24 },
-            { x: 600, y: 170, w: 360, h: 24 },
+            { x: 0, y: 205, w: 360, h: 24 },
+            { x: 600, y: 205, w: 360, h: 24 },
             // Étage intermédiaire (centre et bords)
             { x: 250, y: 315, w: 460, h: 24 },
-            { x: 0, y: 345, w: 150, h: 24 },
-            { x: 810, y: 345, w: 150, h: 24 },
+            { x: 0, y: 360, w: 150, h: 24 },
+            { x: 810, y: 360, w: 150, h: 24 },
             // Étage inférieur
             { x: 0, y: 470, w: 340, h: 24 },
             { x: 620, y: 470, w: 340, h: 24 }
@@ -242,11 +251,11 @@ const LEVELS = [
         spawnInterval: 260,
         maxEnemies: 6,
         platforms: [
-            { x: 0, y: 165, w: 380, h: 24 },
-            { x: 580, y: 165, w: 380, h: 24 },
-            { x: 210, y: 315, w: 540, h: 24 },
-            { x: 0, y: 465, w: 370, h: 24 },
-            { x: 590, y: 465, w: 370, h: 24 }
+            { x: 0, y: 170, w: 380, h: 24 },
+            { x: 580, y: 170, w: 380, h: 24 },
+            { x: 210, y: 320, w: 540, h: 24 },
+            { x: 0, y: 470, w: 370, h: 24 },
+            { x: 590, y: 470, w: 370, h: 24 }
         ]
     },
     {

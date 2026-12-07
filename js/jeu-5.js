@@ -28,8 +28,8 @@ function updatePadInfo() {
     const el = document.getElementById('pad-info');
     if (el) {
         el.textContent = n === 0 ? '' : (n === 1
-            ? '🎮 1 manette détectée : joueur 1. Start lance la partie.'
-            : `🎮 ${n} manettes détectées : une par joueur en duel local. Start lance la partie.`);
+            ? '🎮 1 manette détectée : joueur 1. A lance la partie, Start ouvre la pause.'
+            : `🎮 ${n} manettes détectées : une par joueur en duel local. A lance la partie, Start ouvre la pause.`);
     }
     if (support.pads !== n) {
         support.pads = n;
@@ -83,13 +83,14 @@ function renderControlsHelp() {
         if (selectedMode === '2p') lines.push(`<b class="text-rose-400">Joueur 2</b> : ${k('←')} ${k('→')} déplacer, ${k('↑')} ou ${k('Entrée')} sauter`);
         lines.push(`Raccourcis : ${k('F')} plein écran, ${k('V')} vue, ${k('G')} rendu`);
         lines.push(`Menus : ${k('←')} ${k('↑')} ${k('→')} ${k('↓')} pour naviguer, ${k('Entrée')} pour valider`);
+        lines.push(`Pause et réglages : ${k('Échap')}`);
         cards.push(card('⌨️ Clavier', 'Prêt', lines));
     }
     const n = support.pads;
     cards.push(card('🎮 Manette', n ? (n >= 2 ? '2 détectées' : '1 détectée') : '', [
         n ? (n >= 2 ? 'Manette 1 = joueur 1, manette 2 = joueur 2.' : 'Manette 1 = joueur 1.') : 'Aucune détectée : appuyez sur un bouton pour la réveiller.',
         'Stick gauche ou croix : déplacer. A, B, X, Y ou croix haut : sauter.',
-        'Start : lancer ou rejouer. Dans les menus : croix pour naviguer, A pour valider.',
+        'Start : pause et réglages. Dans les menus : croix pour naviguer, A pour valider (lancer, rejouer).',
         `Steam Deck : fonctionne avec le modèle de commandes « Manette » de Steam, ou « Clavier WASD ».`
     ]));
     if (support.touch) {
@@ -158,10 +159,33 @@ function launchOrRematch() {
     const btn = document.getElementById(setupVisible ? 'btn-start-match' : (gameState === 'gameover' ? 'btn-rematch' : 'none'));
     if (btn && !btn.classList.contains('hidden')) btn.click();
 }
+// At the end of a round, jump keys (Enter, arrows, pad A) must not restart at once:
+// they are ignored for a moment, and mashing them keeps the lock on
+let launchLockUntil = 0;
+function lockVictoryInput() {
+    launchLockUntil = performance.now() + 1200;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+}
+function victoryLocked() {
+    const now = performance.now();
+    if (gameState !== 'gameover' || now >= launchLockUntil) return false;
+    launchLockUntil = Math.max(launchLockUntil, now + 600);
+    return true;
+}
+const LOCKED_KEYS = ['Enter', 'NumpadEnter', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 window.addEventListener('keydown', (e) => {
     if (introActive || gameState === 'playing') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (LOCKED_KEYS.includes(e.code) && victoryLocked()) {
+        e.preventDefault();
+        return;
+    }
     const a = document.activeElement;
+    if (e.code === 'Enter' && !e.repeat && a && a.type === 'checkbox') {
+        e.preventDefault();
+        a.click();
+        return;
+    }
     if (e.code === 'Enter' && !e.repeat && (!a || a === document.body)) {
         e.preventDefault();
         launchOrRematch();
@@ -206,28 +230,39 @@ setInterval(() => {
         for (let i = 0; i < g.buttons.length; i++) if (g.buttons[i] && g.buttons[i].pressed) st.any = true;
     });
     const now = performance.now();
-    if (introActive) {
+    if (Salle.isOpen()) {
+        // The common menu owns the gamepad
+        Object.keys(padHold).forEach((d) => { padHold[d] = null; });
+    } else if (introActive) {
         if (st.any && !padPrev.any) endIntro();
     } else if (gameState !== 'playing') {
+        const pressedA = st.a && !padPrev.a;
+        const pressedDir = Object.keys(PAD_DIRS).some((d) => st[d] && !padPrev[d]);
+        if ((pressedA || pressedDir) && victoryLocked()) {
+            Object.assign(padPrev, st);
+            return;
+        }
         Object.keys(PAD_DIRS).forEach((d) => {
             if (!st[d]) { padHold[d] = null; return; }
             const h = padHold[d];
             if (!h) { padHold[d] = { t0: now, last: now }; padStep(PAD_DIRS[d]); }
             else if (now - h.t0 > 380 && now - h.last > 110) { h.last = now; padStep(PAD_DIRS[d]); }
         });
-        if (st.a && !padPrev.a) {
+        if (pressedA) {
             const a = document.activeElement;
-            if (a && a !== document.body && a.tagName !== 'INPUT' && visibleFocusables().includes(a)) a.click();
+            if (!a || a === document.body) launchOrRematch();
+            else if ((a.tagName !== 'INPUT' || a.type === 'checkbox') && visibleFocusables().includes(a)) a.click();
         }
-        if (st.start && !padPrev.start) launchOrRematch();
     }
     Object.assign(padPrev, st);
 }, 70);
 
 // Intro : deux signatures puis le menu (passer : touche, clic, toucher ou bouton de manette)
+let introEndedAt = -1000;
 function endIntro() {
     if (!introActive) return;
     introActive = false;
+    introEndedAt = performance.now();
     clearTimeout(introTimer);
     const el = document.getElementById('intro');
     if (!el) return;
@@ -504,6 +539,7 @@ function handleNetMessage(m) {
     if (onlineRole === 'host') {
         if (m.t === 'hero') { p2HeroIndex = clampHero(m.i); p2Skin = clampSkin(m.k); renderSetupUI(); }
         else if (m.t === 'i') { remoteInput = { left: !!m.l, right: !!m.r, jump: !!m.j }; }
+        else if (m.t === 'lobby') onGuestBackToLobby();
     } else if (onlineRole === 'guest') {
         if (m.t === 'cfg') {
             p1HeroIndex = clampHero(m.p1);
@@ -514,11 +550,74 @@ function handleNetMessage(m) {
             renderSetupUI();
             renderSettingsUI();
         } else if (m.t === 'start') startGuestMatch(m);
-        else if (m.t === 's') applySnapshot(m);
-        else if (m.t === 'over') showGuestVictory(m);
-        else if (m.t === 'back') returnToSetup();
+        else if (m.t === 's') { if (gameState !== 'menu') applySnapshot(m); }
+        else if (m.t === 'over') { if (gameState !== 'menu') showGuestVictory(m); }
+        else if (m.t === 'pause') hostPaused = !!m.on;
+        else if (m.t === 'back') returnToSetup(true);
     }
 }
+
+function onGuestBackToLobby() {
+    if (gameState === 'playing') {
+        returnToSetup(true);
+        setOnlineStatus("L'invité est revenu au salon : la manche est interrompue. Vous pouvez relancer le duel.");
+    } else if (gameState === 'gameover') {
+        document.getElementById('victory-subtitle').textContent += " (L'invité est revenu au salon.)";
+    }
+}
+
+// ----- Pause en ligne : l'hôte fige la partie des deux côtés, l'invité ne peut pas -----
+let hostPaused = false;      // guest side: the host has paused the match
+let sentPause = false;       // host side: last pause state sent to the guest
+
+// True when the match must not advance on this device
+function matchHalted() {
+    if (onlineRole === 'guest') return hostPaused && gameState === 'playing';
+    return Salle.isOpen();
+}
+function showNetBanner(text) {
+    let el = document.getElementById('net-banner');
+    if (!el) {
+        if (!text) return;
+        el = document.createElement('div');
+        el.id = 'net-banner';
+        el.setAttribute('role', 'status');
+        document.body.appendChild(el);
+    }
+    if (el.textContent !== text) el.textContent = text;
+    el.style.display = text ? 'block' : 'none';
+}
+// Called once per frame while a match is on screen
+function updateNetPause() {
+    const playing = gameState === 'playing';
+    if (onlineRole === 'host') {
+        const on = playing && Salle.isOpen();
+        if (on !== sentPause) {
+            net.send({ t: 'pause', on });
+            sentPause = on;
+        }
+    }
+    let text = '';
+    if (playing && onlineRole === 'guest') {
+        if (hostPaused) text = "L'hôte a mis la partie en pause.";
+        else if (Salle.isOpen()) text = "Duel en ligne : la partie continue pendant ce menu (seul l'hôte peut la mettre en pause).";
+    } else if (playing && onlineRole === 'host' && Salle.isOpen()) {
+        text = 'Duel en ligne : la partie est en pause pour les deux joueurs.';
+    }
+    showNetBanner(text);
+}
+
+// ----- Touches maintenues : relâchées à la pause et à la perte de focus -----
+function releaseHeldInputs() {
+    Object.keys(keys).forEach((k) => { keys[k] = false; });
+    if (onlineRole === 'guest') {
+        // Sent at once: a hidden tab stops its loop and would leave the host with held keys
+        net.send({ t: 'i', l: false, r: false, j: false });
+        lastSentInput = '000';
+    }
+}
+window.addEventListener('blur', releaseHeldInputs);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseHeldInputs(); });
 
 // ----- Hôte : envoi de l'état -----
 function sendSnapshot() {
@@ -564,6 +663,7 @@ function startGuestMatch(m) {
     lastTs = 0;
     accMs = 0;
     lastSentInput = '';
+    hostPaused = false;
     gameState = 'playing';
 
     document.getElementById('setup-screen').classList.add('hidden');
@@ -611,10 +711,14 @@ function showGuestVictory(m) {
     titleEl.className = `font-arcade text-lg sm:text-2xl mb-2 leading-relaxed ${m.w === 1 ? 'text-sky-400' : 'text-rose-400'}`;
     document.getElementById('victory-subtitle').textContent = String(m.sub || '');
     document.getElementById('victory-overlay').classList.remove('hidden');
+    hostPaused = false;
+    lockVictoryInput();
+    audio.win(); // the host's sound events stop with the match: play it here
 }
 
 function sendGuestInput() {
-    const pd = padNow[0];
+    // Nothing goes to the host while the common menu is open
+    const pd = Salle.isOpen() ? null : padNow[0];
     const l = !!(keys['KeyA'] || keys['KeyQ'] || keys['ArrowLeft'] || (pd && pd.l));
     const r = !!(keys['KeyD'] || keys['ArrowRight'] || (pd && pd.r));
     const j = !!(keys['KeyW'] || keys['KeyZ'] || keys['Space'] || keys['ArrowUp'] || keys['Enter'] || (pd && pd.j));

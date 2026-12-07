@@ -69,6 +69,7 @@ const bindTouch = (id, keyCode) => {
     if (!el) return;
     el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyCode] = true; });
     el.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyCode] = false; });
+    el.addEventListener('touchcancel', () => { keys[keyCode] = false; });
     el.addEventListener('mousedown', () => { keys[keyCode] = true; });
     el.addEventListener('mouseup', () => { keys[keyCode] = false; });
     el.addEventListener('mouseleave', () => { keys[keyCode] = false; });
@@ -127,6 +128,7 @@ function startMatch() {
     TARGET_SCORE = S.target;
     evQueue = [];
     remoteInput = { left: false, right: false, jump: false };
+    sentPause = false;
     players = [
         createPlayer(1, p1HeroIndex, 220, 1, k1),
         createPlayer(2, p2HeroIndex, W - 252, -1, k2)
@@ -355,7 +357,7 @@ function triggerPowBlock(player) {
 
     // Étourdit tous les ennemis au sol
     enemies.forEach((enemy) => {
-        if (enemy.onGround && enemy.state === 'walk') {
+        if ((enemy.onGround || enemy.bouncing) && enemy.state === 'walk') {
             enemy.vy = -7;
             enemy.state = 'stunned';
             enemy.stunTimer = Math.round(S.stun * 60);
@@ -420,6 +422,7 @@ function checkVictoryCondition() {
         titleEl.className = `font-arcade text-lg sm:text-2xl mb-2 leading-relaxed ${winner.id === 1 ? 'text-sky-400' : 'text-rose-400'}`;
         subEl.textContent = `${reason} - Score : ${p1.score} à ${p2.score}`;
         document.getElementById('victory-overlay').classList.remove('hidden');
+        lockVictoryInput();
         if (onlineRole === 'host') {
             net.send({ t: 'over', title: titleEl.textContent, w: winner.id, sub: subEl.textContent });
         }
@@ -500,6 +503,8 @@ function computeAIInputs(ai) {
 
     return input;
 }
+
+let playerBumpCooldown = 0;
 
 /**
  * Mise à jour de la physique des joueurs
@@ -626,9 +631,17 @@ function updatePlayers() {
         const push = p1.x < p2.x ? -3.5 : 3.5;
         p1.vx = push;
         p2.vx = -push;
-        audio.bump();
+        // One sound per contact: re-armed once the players have been apart for a while
+        if (playerBumpCooldown === 0) audio.bump();
+        playerBumpCooldown = 20;
+    } else if (playerBumpCooldown > 0) {
+        playerBumpCooldown--;
     }
 }
+
+// A kicked monster counts down from KICK_FRAMES while it slides
+const KICK_FRAMES = 160;
+const KICK_SAFE_FRAMES = 20;
 
 /**
  * Mise à jour des ennemis et interactions
@@ -660,12 +673,15 @@ function updateEnemies() {
         e.onGround = false;
 
         // Sol principal
+        let floorContact = false;
         if (e.y + e.h >= FLOOR_Y) {
             e.y = FLOOR_Y - e.h;
             e.onGround = true;
+            floorContact = true;
             if (e.type === 'sphere' && e.state === 'walk') {
                 e.vy = -8.2; // La sphère rebondit en continu
                 e.onGround = false;
+                e.bouncing = true;
             } else {
                 e.vy = 0;
             }
@@ -679,6 +695,7 @@ function updateEnemies() {
                 if (e.type === 'sphere' && e.state === 'walk') {
                     e.vy = -8.2;
                     e.onGround = false;
+                    e.bouncing = true;
                 } else {
                     e.vy = 0;
                 }
@@ -686,7 +703,7 @@ function updateEnemies() {
         }
 
         // Recyclage par les tuyaux du bas vers le haut (mécanique emblématique)
-        if (e.onGround && e.y + e.h >= FLOOR_Y - 2 && e.state === 'walk') {
+        if (floorContact && e.state === 'walk') {
             for (const bPipe of BOTTOM_PIPES) {
                 if (checkAABB(e, bPipe)) {
                     const topPipe = bPipe.dir === 1 ? TOP_PIPES[0] : TOP_PIPES[1];
@@ -694,6 +711,8 @@ function updateEnemies() {
                     e.y = topPipe.y + 10;
                     e.dir = bPipe.dir;
                     e.vx = e.dir * (e.angry ? 3.3 : 2.1);
+                    e.vy = 0;
+                    e.bouncing = false;
                     addParticles(bPipe.x + bPipe.w / 2, bPipe.y + 20, currentLevel.pipeHighlight, 6, 2);
                 }
             }
@@ -727,13 +746,13 @@ function updateEnemies() {
                     e.vx = kickDir * 8.2;
                     e.vy = -2.5;
                     e.kickedBy = p;
-                    e.stunTimer = 160;
+                    e.stunTimer = KICK_FRAMES;
                     audio.kick();
                     addParticles(e.x + e.w / 2, e.y + e.h / 2, '#38bdf8', 12, 4);
                     awardPoint(p, '+1 ÉJECTÉ !');
                 } else if (e.state === 'sliding') {
                     // Un ennemi glissant blesse l'adversaire (mais pas celui qui vient de le lancer pendant 20 frames)
-                    if (e.kickedBy && e.kickedBy.id === p.id && Math.abs(e.x - p.x) < 42) {
+                    if (e.kickedBy && e.kickedBy.id === p.id && KICK_FRAMES - e.stunTimer < KICK_SAFE_FRAMES) {
                         // Protection courte au moment du tir
                     } else {
                         damagePlayer(p, e.kickedBy);
@@ -741,8 +760,11 @@ function updateEnemies() {
                 } else {
                     // Contact direct avec un monstre actif : le joueur perd un cœur
                     damagePlayer(p, null);
-                    e.dir *= -1;
-                    e.vx = -e.vx;
+                    // Turn away only once: no flip-flop while overlapping an invulnerable player
+                    if (((p.x + p.w / 2) - (e.x + e.w / 2)) * e.dir > 0) {
+                        e.dir *= -1;
+                        e.vx = -e.vx;
+                    }
                 }
             }
         }

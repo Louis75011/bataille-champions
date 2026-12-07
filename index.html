@@ -56,9 +56,16 @@
         }
         /* Plein écran : le jeu occupe tout l'écran */
         body.fs { padding: 0; }
-        body.fs header, body.fs .kb-help, body.fs #version { display: none; }
+        body.fs .kb-help, body.fs #version { display: none; }
+        /* The header stays as a slim bar so that Menu, Son and Pause remain reachable */
+        body.fs header { max-width: none; margin: 0; padding-top: 6px; padding-bottom: 6px; min-height: 46px; justify-content: flex-end; }
+        body.fs header > div:first-child { display: none; }
         body.fs main { max-width: none !important; }
-        body.fs canvas { width: min(100vw, calc(100vh * 1.5)); width: min(100vw, calc(100dvh * 1.5)); border-radius: 0; }
+        body.fs canvas { width: min(100vw, calc((100vh - 46px) * 1.5)); width: min(100vw, calc((100dvh - 46px) * 1.5)); border-radius: 0; }
+        /* Tailwind's reset makes the SVG a block: keep the pause icon centred */
+        button.sj-fab { display: flex; align-items: center; justify-content: center; padding: 0; }
+        /* Online pause notice, drawn above the common menu */
+        #net-banner { position: fixed; left: 12px; right: 12px; bottom: 12px; margin: 0 auto; width: fit-content; max-width: calc(100% - 24px); z-index: 2147483001; pointer-events: none; padding: 8px 14px; border-radius: 10px; border: 1px solid #34d399; background: rgba(6, 30, 24, .94); color: #d1fae5; font-size: 13px; line-height: 1.35; text-align: center; }
         /* Commandes tactiles : sur tout appareil tactile, y compris en paysage (superposées au jeu) */
         #touch-bar { display: none; }
         .portrait-tip { display: none; }
@@ -127,10 +134,10 @@
     </div>
 
     <!-- En-tête minimaliste et contrôles audio -->
-    <header class="w-full max-w-5xl flex flex-wrap items-center justify-between gap-2 mb-2 px-2">
+    <header class="w-full max-w-5xl flex flex-wrap items-center justify-between gap-2 mb-2 pl-12 pr-2 min-h-[2.5rem]">
         <div class="flex items-center gap-3">
             <div class="w-3 h-3 rounded-full bg-sky-400 animate-pulse"></div>
-            <h1 class="font-arcade text-sm sm:text-lg text-amber-400 tracking-wider drop-shadow">BATAILLE DES CHAMPIONS</h1>
+            <h1 class="font-arcade text-xs sm:text-lg text-amber-400 tracking-wider drop-shadow">BATAILLE DES CHAMPIONS</h1>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <button id="btn-menu-return" class="hidden px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-600 transition">
@@ -153,6 +160,7 @@
             <div class="text-center mb-6">
                 <p class="text-xs uppercase tracking-widest text-sky-400 font-bold mb-1">Édition Arcade 16-Bit</p>
                 <h2 class="font-arcade text-lg sm:text-2xl text-white">PRÉPAREZ LE DUEL</h2>
+                <button id="btn-portal" type="button" class="mt-3 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-300 border border-slate-600">🏛️ Salle de jeux</button>
             </div>
 
             <!-- Choix du Mode de Jeu -->
@@ -327,6 +335,7 @@
                 <div class="kb-help flex flex-wrap items-center gap-4 text-xs text-slate-300">
                     <div><span class="font-bold text-sky-400">J1 :</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">Q / A</kbd> Gauche, <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">D</kbd> Droite, <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">Z / W / Espace</kbd> Saut</div>
                     <div id="hud-p2-keys"><span class="font-bold text-rose-400">J2 :</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">←</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">→</kbd> Déplacer, <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">↑ / Entrée</kbd> Saut</div>
+                    <div><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">Échap</kbd> Pause</div>
                 </div>
                 <div id="pad-help" class="hidden text-xs text-emerald-300"></div>
                 <!-- Contrôles tactiles J1 pour écrans tactiles -->
@@ -342,13 +351,15 @@
 
     </main>
 
-    <footer id="version" class="text-[10px] text-slate-600 mt-2">Bataille des Champions - version 4.0 (6 décembre 2026)</footer>
+    <footer id="version" class="text-[10px] text-slate-600 mt-2">Bataille des Champions - version 4.1 (7 décembre 2026)</footer>
 
+    <script src="js/socle.js"></script>
     <script src="js/jeu-1.js"></script>
     <script src="js/jeu-2.js"></script>
     <script src="js/jeu-3.js"></script>
     <script src="js/jeu-4.js"></script>
     <script src="js/jeu-5.js"></script>
+    <script src="js/jeu-6.js"></script>
     <script>
         // Enregistrement du service worker (jeu installable et utilisable hors ligne)
         if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

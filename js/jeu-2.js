@@ -46,7 +46,7 @@ const SETTING_DEFS = [
     { key: 'stun', label: 'Étourdissement des monstres', min: 2, max: 10, step: 0.5, kind: 's' },
     { key: 'pow', label: 'Charges du bloc POW', min: 0, max: 6, step: 1, kind: 'int' },
     { key: 'invuln', label: 'Invulnérabilité après blessure', min: 0.5, max: 4, step: 0.5, kind: 's' },
-    { key: 'aiLevel', label: "Niveau de l'IA", min: 1, max: 3, step: 1, kind: 'ai' }
+    { key: 'aiLevel', label: "Difficulté (IA)", min: 1, max: 3, step: 1, kind: 'ai' }
 ];
 const SETTINGS_KEY = 'bataille-champions-reglages-v1';
 
@@ -107,7 +107,7 @@ let DISP = loadDisplay();
 function fmtSetting(d, v) {
     if (d.kind === 'x') return '×' + (Math.round(v * 100) / 100);
     if (d.kind === 's') return (Math.round(v * 10) / 10) + ' s';
-    if (d.kind === 'ai') return ['', 'Facile', 'Normal', 'Expert'][Math.round(v)];
+    if (d.kind === 'ai') return ['', 'Facile', 'Normal', 'Difficile'][Math.round(v)];
     return String(Math.round(v));
 }
 function heartsStr(n) {

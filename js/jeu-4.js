@@ -544,7 +544,11 @@ function stepSim() {
         updateEffectsOnly();
         return;
     }
-    if (gameState !== 'playing') return;
+    if (gameState !== 'playing') {
+        // After a victory the shake and the particles must still die down
+        if (gameState === 'gameover') updateEffectsOnly();
+        return;
+    }
     frameCount++;
 
     // Apparition périodique des ennemis et pièces (selon les réglages)
@@ -564,6 +568,14 @@ function stepSim() {
 
 function gameLoop(ts) {
     if (typeof ts !== 'number') ts = performance.now();
+    updateNetPause();
+    if (matchHalted()) {
+        // Paused: nothing is simulated or redrawn, and no time is caught up afterwards
+        lastTs = ts;
+        accMs = 0;
+        animationFrameId = requestAnimationFrame(gameLoop);
+        return;
+    }
     if (!lastTs) lastTs = ts;
     accMs += Math.min(100, ts - lastTs);
     lastTs = ts;
@@ -598,8 +610,14 @@ document.getElementById('btn-next-arena').onclick = () => {
     startMatch();
 };
 
-const returnToSetup = () => {
-    if (onlineRole === 'host') net.send({ t: 'back' });
+// fromPeer is true when the other side asked: do not answer back
+const returnToSetup = (fromPeer) => {
+    if (fromPeer !== true) {
+        if (onlineRole === 'host') net.send({ t: 'back' });
+        else if (onlineRole === 'guest' && gameState !== 'menu') net.send({ t: 'lobby' });
+    }
+    hostPaused = false;
+    showNetBanner('');
     evQueue = [];
     gameState = 'menu';
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
@@ -611,10 +629,25 @@ const returnToSetup = () => {
 };
 
 document.getElementById('btn-back-setup').onclick = returnToSetup;
-document.getElementById('btn-menu-return').onclick = returnToSetup;
-
-document.getElementById('btn-mute').onclick = () => {
-    const isMuted = audio.toggleMute();
-    document.getElementById('mute-icon').textContent = isMuted ? '🔇' : '🔊';
-    document.getElementById('mute-label').textContent = isMuted ? 'Son : Coupé' : 'Son : Activé';
+// Leaving a match in progress asks first
+document.getElementById('btn-menu-return').onclick = async () => {
+    if (gameState === 'playing') {
+        releaseHeldInputs();
+        // Let a gamepad press be seen by the common menu before its dialog opens
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        const yes = await Salle.confirm('Revenir au menu principal ?\nLa manche en cours (scores et cœurs) sera perdue.', { ok: 'Abandonner la manche', cancel: 'Continuer' });
+        if (!yes) return;
+    }
+    returnToSetup();
 };
+
+function renderMuteButton() {
+    const silent = audio.muted || audio.level <= 0;
+    document.getElementById('mute-icon').textContent = silent ? '🔇' : '🔊';
+    document.getElementById('mute-label').textContent = audio.muted ? 'Son : Coupé' : (silent ? 'Son : Volume à 0' : 'Son : Activé');
+}
+document.getElementById('btn-mute').onclick = () => {
+    audio.toggleMute();
+    renderMuteButton();
+};
+renderMuteButton();

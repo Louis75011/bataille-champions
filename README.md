@@ -17,11 +17,21 @@ Frappez le dessous des plateformes pour renverser les monstres, puis poussez-les
 - **Affichage** réglable (propre à chaque appareil) : arène entière (par défaut), vue rapprochée ×1,5, très proche ×2, ou **écran partagé** en duel local. Touche `V` pour changer de vue, touche `F` (ou bouton) pour le plein écran.
 - **Rendu graphique** à trois niveaux (propre à chaque appareil, touche `G` ou bouton « Rendu ») : **Années 90** (sobre, le rendu d'origine), **Poussé** (halos, accessoires des héros comme la baguette lumineuse du Mage de Jade, étoiles des monstres étourdis, traînées de glisse) et **Flamboyant** (cheveux de flamme de l'Éclaireur Carmin, étincelles, décor animé propre à chaque arène, vignettage). Ce n'est pas de la 3D : le même jeu en deux dimensions, plus ou moins paré.
 - **Intro** au démarrage (deux signatures animées), qui se passe d'une touche, d'un clic, d'un toucher ou d'un bouton de manette, et se désactive dans le menu (case « Afficher l'intro au démarrage »).
-- **Manettes** (Gamepad API) : première manette = joueur 1, seconde = joueur 2, côte à côte sur le même écran. Croix ou stick pour se déplacer, A/B/X/Y pour sauter, Start pour lancer ou relancer. Dans les menus, la croix (ou le stick) déplace la sélection et A valide ; au clavier, les flèches et Entrée font de même.
+- **Manettes** (Gamepad API) : première manette = joueur 1, seconde = joueur 2, côte à côte sur le même écran. Croix ou stick pour se déplacer, A/B/X/Y pour sauter, Start pour la pause. Dans les menus, la croix (ou le stick) déplace la sélection et A valide (A lance ou relance la partie) ; au clavier, les flèches et Entrée font de même.
+
+## Pause et réglages
+
+`Échap`, `Start` à la manette ou le bouton pause en haut à gauche ouvrent le menu commun de la salle de jeux : reprendre, volume des bruitages (le jeu n'a pas de musique), difficulté, plein écran, commandes, retour au titre, salle de jeux. La partie est entièrement figée pendant ce temps.
+
+- La **difficulté** (Facile, Normal, Difficile) est le même réglage que le curseur « Difficulté (IA) » du menu principal : elle ne concerne que le duel contre l'IA.
+- Le bouton « Son » coupe tout ; son état et le volume sont mémorisés.
+- **En ligne** : la pause de l'hôte fige la partie des deux côtés. L'invité peut ouvrir le menu, mais la partie continue.
+- Quitter une manche en cours (bouton « Menu Principal », retour au titre, salle de jeux) demande confirmation : une manche n'est pas sauvegardée.
+- À la fin d'une manche, Entrée, les flèches et A sont ignorées un instant pour ne pas relancer en sautant.
 
 ## Réglages de la partie
 
-Le menu propose d'abord des **réglages rapides** (préréglages et six curseurs : vitesse du jeu, vitesse des personnages, puissance de saut, vies, points pour gagner, niveau de l'IA), puis, dans « Réglages avancés », tous les curseurs : **vitesse du jeu** (de ×0,8 à ×2,5, ×1 étant le rythme d'origine), vitesse des personnages, puissance de saut, gravité, vitesse et nombre des monstres, fréquence des monstres et des pièces, durée de vie des pièces, nombre de vies, points pour gagner, durée d'étourdissement, charges du bloc POW, invulnérabilité après blessure, niveau de l'IA. Quatre préréglages : **Arcade d'antan** (déplacement et saut plus lourds, pièces rares, jeu plus posé ; c'est le standard au premier lancement, proche du jeu d'origine), **Détente**, **Classique** et **Réflexe**. Les réglages sont mémorisés dans le navigateur ; en duel en ligne, ceux de l'hôte s'appliquent aux deux joueurs.
+Le menu propose d'abord des **réglages rapides** (préréglages et six curseurs : vitesse du jeu, vitesse des personnages, puissance de saut, vies, points pour gagner, difficulté de l'IA), puis, dans « Réglages avancés », tous les curseurs : **vitesse du jeu** (de ×0,8 à ×2,5, ×1 étant le rythme d'origine), vitesse des personnages, puissance de saut, gravité, vitesse et nombre des monstres, fréquence des monstres et des pièces, durée de vie des pièces, nombre de vies, points pour gagner, durée d'étourdissement, charges du bloc POW, invulnérabilité après blessure, difficulté de l'IA. Quatre préréglages : **Arcade d'antan** (déplacement et saut plus lourds, pièces rares, jeu plus posé ; c'est le standard au premier lancement, proche du jeu d'origine), **Détente**, **Classique** et **Réflexe**. Les réglages sont mémorisés dans le navigateur ; en duel en ligne, ceux de l'hôte s'appliquent aux deux joueurs.
 
 ## Duel en ligne
 
@@ -40,6 +50,8 @@ Clavier :
 |---|---|---|---|
 | Joueur 1 | Q ou A | D | Z, W ou Espace |
 | Joueur 2 | ← | → | ↑ ou Entrée |
+
+`Échap` : pause. `F` : plein écran. `V` : vue. `G` : rendu.
 
 Le menu affiche aussi les commandes **selon l'appareil** : clavier, manette, tactile, avec le nombre de manettes détectées.
 
@@ -70,7 +82,8 @@ Le service worker exige `http://localhost` ou HTTPS : ouvrir le fichier directem
 
 ```
 index.html              la page (HTML et CSS) : menu, intro, écran de jeu
-js/jeu-1.js ... jeu-5.js  le jeu en cinq morceaux chargés dans l'ordre (audio, données, réglages, moteur, rendu, entrées, duel en ligne)
+js/socle.js             menu commun « Salle de jeux » (copie à l'identique, ne pas modifier ici)
+js/jeu-1.js ... jeu-6.js  le jeu en six morceaux chargés dans l'ordre (audio, données, réglages, moteur, rendu, entrées, duel en ligne, menu commun)
 manifest.webmanifest    métadonnées d'installation
 sw.js                   service worker (mode hors ligne)
 icons/                  icônes de l'application
@@ -85,8 +98,7 @@ Le dépôt est relié à Vercel : chaque `git push` sur `main` met le jeu en lig
 
 La version est affichée en bas du menu (pied de page) : elle permet de vérifier d'un coup d'œil que l'appareil joue bien la dernière mise en ligne.
 
-Après une modification de `index.html`, incrémenter `VERSION` dans `sw.js` pour que les joueurs ayant installé l'application reçoivent la nouvelle version.
-
+Après une modification de `index.html`, des scripts ou du CSS, incrémenter `VERSION` dans `sw.js` pour que les joueurs ayant installé l'application reçoivent la nouvelle version.
 ## Pistes d'évolution
 
 - Niveaux plus longs que l'écran (la caméra et l'écran partagé sont prêts à les accueillir)

@@ -1,27 +1,49 @@
 /*
  * Service worker de Bataille des Champions.
  * - Coquille locale : mise en cache à l'installation, servie d'abord depuis le cache.
- * - Ressources externes (Tailwind CDN, polices) : servies depuis le cache puis rafraîchies en arrière-plan.
+ * - Polices Google : mises en cache dès l'installation (au mieux), puis rafraîchies en arrière-plan.
+ * - Tailwind CDN : mis en cache à la première visite contrôlée par ce service worker.
+ * - PeerJS (duel en ligne) : mis en cache à la première utilisation.
  * Pour forcer une mise à jour chez tous les joueurs, incrémenter VERSION.
  */
-const VERSION = 'v4';
+const VERSION = 'v4.1';
 const CACHE = `champions-${VERSION}`;
 const CACHEABLE_HOSTS = ['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'unpkg.com'];
+// Same address as the stylesheet link of index.html
+const FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;800&family=Caveat:wght@700&display=swap';
 const SHELL = [
   './',
   'index.html',
+  'js/socle.js',
   'js/jeu-1.js',
   'js/jeu-2.js',
   'js/jeu-3.js',
   'js/jeu-4.js',
   'js/jeu-5.js',
+  'js/jeu-6.js',
   'manifest.webmanifest',
   'icons/icon.svg'
 ];
 
+// Fonts are a bonus: a failure here must not block the installation.
+async function precacheFonts(cache) {
+  try {
+    const res = await fetch(FONTS_CSS);
+    if (!res.ok) return;
+    await cache.put(FONTS_CSS, res.clone());
+    const css = await res.text();
+    // Only the Latin subsets are needed for French
+    const blocks = css.split('/* ').filter((b) => b.startsWith('latin */') || b.startsWith('latin-ext */'));
+    const urls = new Set(blocks.flatMap((b) => Array.from(b.matchAll(/url\((https:[^)]+)\)/g), (m) => m[1])));
+    await Promise.all(Array.from(urls, (u) => cache.add(u).catch(() => {})));
+  } catch (e) { /* offline or blocked */ }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(SHELL).then(() => precacheFonts(cache)))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -62,7 +84,7 @@ self.addEventListener('fetch', (event) => {
   if (!CACHEABLE_HOSTS.includes(url.hostname)) return;
   event.respondWith(
     caches.open(CACHE).then((cache) =>
-      cache.match(req).then((hit) => {
+      cache.match(req, { ignoreVary: true }).then((hit) => {
         const network = fetch(req)
           .then((res) => {
             if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
