@@ -180,6 +180,7 @@ function drawHero(p) {
     const lvl = DISP.gfx;
     const t = performance.now() / 1000;
     const look = heroLook(p.hero, p.skin);
+    if (teamMatch) drawTeamMarker(p);
     if (lvl >= 1) drawHeroHalo(p.x + p.w / 2, p.y + p.h / 2, look, lvl);
 
     ctx.save();
@@ -219,6 +220,7 @@ function drawHero(p) {
     ctx.restore();
 
     // Badge joueur au-dessus de la tête
+    if (teamMatch) { drawTeamBadge(p); return; }
     ctx.font = 'bold 10px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = p.id === 1 ? '#38bdf8' : '#fb7185';
@@ -398,6 +400,7 @@ function drawCoinsAndFX() {
 }
 
 function drawHUD() {
+    if (teamMatch) { drawTeamHUD(); return; }
     // Bandeau HUD supérieur semi-transparent
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
     ctx.fillRect(0, 0, W, 56);
@@ -453,15 +456,21 @@ function currentView() {
     return VIEWS.find((v) => v.id === DISP.view) || VIEWS[0];
 }
 function followedPlayers() {
+    if (teamMatch) {
+        const humans = players.filter((p) => !p.isAI);
+        return humans.length ? humans : players;
+    }
     if (onlineRole === 'guest') return [players[1]];
     if (onlineRole === 'host' || selectedMode === 'ai') return [players[0]];
     return players;
 }
 function drawWorld() {
     drawBackgroundAndArena();
+    if (teamMatch) drawTeamObjects();
     drawCoinsAndFX();
     drawEnemies();
-    players.forEach(drawHero);
+    players.forEach((p) => { if (!(p.out > 0)) drawHero(p); });
+    if (teamMatch) drawTeamTop();
 }
 function drawViewport(x0, y0, vw, vh, fx, fy, zoom, shakeX, shakeY) {
     ctx.save();
@@ -480,6 +489,10 @@ function drawViewport(x0, y0, vw, vh, fx, fy, zoom, shakeX, shakeY) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         drawVignette(x0, y0, vw, vh);
     }
+    if (teamMatch) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        drawTeamArrows(x0, y0, vw, vh, cx, cy, zoom);
+    }
     ctx.restore();
 }
 function renderFrame() {
@@ -495,12 +508,13 @@ function renderFrame() {
         ctx.restore();
         return;
     }
-    const split = view.id === 'split' && selectedMode === '2p' && !onlineRole && players.length === 2;
+    const duo = teamMatch ? players.filter((p) => !p.isAI) : players;
+    const split = view.id === 'split' && (teamMatch ? duo.length === 2 : selectedMode === '2p') && !onlineRole && duo.length === 2;
     if (split) {
         // Côte à côte en paysage, l'un au-dessus de l'autre en portrait
         const side = window.innerWidth >= window.innerHeight;
         const z = Math.max(1, view.zoom);
-        players.forEach((p, i) => {
+        duo.forEach((p, i) => {
             const fx = p.x + p.w / 2;
             const fy = p.y + p.h / 2;
             if (side) drawViewport(i * (W / 2), 0, W / 2, H, fx, fy, z, sx, sy);
@@ -550,18 +564,20 @@ function stepSim() {
         return;
     }
     frameCount++;
+    trackRecordRound();
 
-    // Apparition périodique des ennemis et pièces (selon les réglages)
-    if (frameCount % Math.max(30, Math.round(currentLevel.spawnInterval / S.spawnRate)) === 0) {
+    // Apparition périodique des ennemis et pièces (selon les réglages) ; fewer monsters and no coin in team modes
+    if (frameCount % Math.max(30, Math.round(currentLevel.spawnInterval * (teamMatch ? 2 : 1) / S.spawnRate)) === 0) {
         spawnEnemy();
     }
-    if (frameCount % Math.max(60, Math.round(420 / S.coinRate)) === 0) {
+    if (!teamMatch && frameCount % Math.max(60, Math.round(420 / S.coinRate)) === 0) {
         spawnCoin();
     }
 
     updatePlayers();
     updateEnemies();
     updateCoinsAndParticles();
+    if (teamMatch && gameState === 'playing') teamStep();
 
     snapDirty = true;
 }
@@ -603,7 +619,7 @@ function gameLoop(ts) {
  * ============================================================================
  */
 document.getElementById('btn-start-match').onclick = startMatch;
-document.getElementById('btn-rematch').onclick = startMatch;
+document.getElementById('btn-rematch').onclick = () => (teamMatch ? startTeamMatch() : startMatch());
 
 document.getElementById('btn-next-arena').onclick = () => {
     if (selectedLevelIndex >= 0) selectedLevelIndex = (currentLevelIndex + 1) % LEVELS.length;
@@ -620,7 +636,9 @@ const returnToSetup = (fromPeer) => {
     showNetBanner('');
     evQueue = [];
     gameState = 'menu';
+    teamMatch = null;
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
+    document.getElementById('teams-screen').classList.add('hidden');
     document.getElementById('game-screen').classList.add('hidden');
     document.getElementById('victory-overlay').classList.add('hidden');
     document.getElementById('btn-menu-return').classList.add('hidden');
@@ -628,14 +646,18 @@ const returnToSetup = (fromPeer) => {
     renderSetupUI();
 };
 
-document.getElementById('btn-back-setup').onclick = returnToSetup;
+document.getElementById('btn-back-setup').onclick = () => {
+    const team = !!teamMatch;
+    returnToSetup();
+    if (team) openTeamSetup();
+};
 // Leaving a match in progress asks first
 document.getElementById('btn-menu-return').onclick = async () => {
     if (gameState === 'playing') {
         releaseHeldInputs();
         // Let a gamepad press be seen by the common menu before its dialog opens
         await new Promise((resolve) => setTimeout(resolve, 60));
-        const yes = await Salle.confirm('Revenir au menu principal ?\nLa manche en cours (scores et cœurs) sera perdue.', { ok: 'Abandonner la manche', cancel: 'Continuer' });
+        const yes = await Salle.confirm('Revenir au menu principal ?\nLa manche en cours (scores et cœurs) sera perdue et ne comptera dans aucun record.', { ok: 'Abandonner la manche', cancel: 'Continuer' });
         if (!yes) return;
     }
     returnToSetup();

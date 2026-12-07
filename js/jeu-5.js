@@ -109,6 +109,7 @@ function visibleFocusables() {
     const setup = document.getElementById('setup-screen');
     const roots = [];
     if (!over.classList.contains('hidden')) roots.push(over);
+    else if (teamSetupOpen()) roots.push(document.getElementById('teams-screen'));
     else if (!setup.classList.contains('hidden')) roots.push(setup);
     if (!roots.length) return [];
     roots.push(document.querySelector('header'));
@@ -156,7 +157,8 @@ function menuNav(dx, dy) {
 }
 function launchOrRematch() {
     const setupVisible = !document.getElementById('setup-screen').classList.contains('hidden');
-    const btn = document.getElementById(setupVisible ? 'btn-start-match' : (gameState === 'gameover' ? 'btn-rematch' : 'none'));
+    const id = teamSetupOpen() ? 'btn-teams-start' : (setupVisible ? 'btn-start-match' : (gameState === 'gameover' ? 'btn-rematch' : 'none'));
+    const btn = document.getElementById(id);
     if (btn && !btn.classList.contains('hidden')) btn.click();
 }
 // At the end of a round, jump keys (Enter, arrows, pad A) must not restart at once:
@@ -211,12 +213,12 @@ function padStep(v) {
 }
 
 // Interrogation des manettes pour l'intro et les menus (la partie lit les siennes à chaque pas)
-const padPrev = { up: false, down: false, left: false, right: false, a: false, start: false, any: false };
+const padPrev = { up: false, down: false, left: false, right: false, a: false, b: false, start: false, any: false };
 const padHold = { up: null, down: null, left: null, right: null };
 const PAD_DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 setInterval(() => {
     updatePadInfo();
-    const st = { up: false, down: false, left: false, right: false, a: false, start: false, any: false };
+    const st = { up: false, down: false, left: false, right: false, a: false, b: false, start: false, any: false };
     listPads().forEach((g) => {
         const bp = (n) => !!(g.buttons[n] && g.buttons[n].pressed);
         const ax = g.axes && g.axes.length > 0 ? g.axes[0] : 0;
@@ -226,6 +228,7 @@ setInterval(() => {
         if (bp(12) || ay < -0.6) st.up = true;
         if (bp(13) || ay > 0.6) st.down = true;
         if (bp(0)) st.a = true;
+        if (bp(1)) st.b = true;
         if (bp(9)) st.start = true;
         for (let i = 0; i < g.buttons.length; i++) if (g.buttons[i] && g.buttons[i].pressed) st.any = true;
     });
@@ -248,7 +251,8 @@ setInterval(() => {
             if (!h) { padHold[d] = { t0: now, last: now }; padStep(PAD_DIRS[d]); }
             else if (now - h.t0 > 380 && now - h.last > 110) { h.last = now; padStep(PAD_DIRS[d]); }
         });
-        if (pressedA) {
+        if (st.b && !padPrev.b && teamSetupOpen()) closeTeamSetup();
+        else if (pressedA) {
             const a = document.activeElement;
             if (!a || a === document.body) launchOrRematch();
             else if ((a.tagName !== 'INPUT' || a.type === 'checkbox') && visibleFocusables().includes(a)) a.click();
@@ -665,7 +669,10 @@ function startGuestMatch(m) {
     lastSentInput = '';
     hostPaused = false;
     gameState = 'playing';
+    teamMatch = null;
+    resetRecordRound();
 
+    document.getElementById('teams-screen').classList.add('hidden');
     document.getElementById('setup-screen').classList.add('hidden');
     document.getElementById('victory-overlay').classList.add('hidden');
     document.getElementById('game-screen').classList.remove('hidden');
@@ -769,6 +776,7 @@ window.onload = () => {
     renderViewUI();
     renderGfxUI();
     updatePadInfo();
+    initTeamUI();
     renderSetupUI();
     const joinCode = new URLSearchParams(location.search).get('join');
     if (joinCode) {

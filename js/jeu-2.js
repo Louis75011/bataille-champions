@@ -295,6 +295,7 @@ function renderSetupUI() {
 
     updateTargetLabel();
     renderControlsHelp();
+    renderTeamEntry();
     if (host) syncCfg();
 }
 

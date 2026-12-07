@@ -19,6 +19,8 @@ let remoteInput = { left: false, right: false, jump: false };
 
 // État global du match
 let gameState = 'menu'; // 'menu', 'playing', 'gameover'
+let teamMatch = null;   // state of a team mode match (js/equipes.js), null in a duel
+const teamSetupOpen = () => !document.getElementById('teams-screen').classList.contains('hidden');
 let animationFrameId = null;
 let frameCount = 0;
 let screenShake = 0;
@@ -117,6 +119,8 @@ function startMatch() {
     }
     if (onlineRole === 'guest') return;
     audio.init();
+    teamMatch = null;
+    resetRecordRound();
     currentLevelIndex = selectedLevelIndex < 0 ? Math.floor(Math.random() * LEVELS.length) : selectedLevelIndex;
     const themeIdx = selectedThemeIndex === -2 ? Math.floor(Math.random() * LEVELS.length) : selectedThemeIndex;
     currentLevel = buildLevel(currentLevelIndex, themeIdx);
@@ -154,6 +158,7 @@ function startMatch() {
     accMs = 0;
     gameState = 'playing';
     ['btn-next-arena', 'btn-rematch'].forEach((id) => document.getElementById(id).classList.remove('hidden'));
+    document.getElementById('btn-rematch').textContent = 'Rejouer le Duel ↻';
     document.getElementById('btn-back-setup').textContent = 'Changer Héros / Arène';
 
     document.getElementById('setup-screen').classList.add('hidden');
@@ -179,6 +184,7 @@ function startMatch() {
  * Apparition des ennemis depuis les tuyaux supérieurs
  */
 function maxEnemiesNow() {
+    if (teamMatch) return teamMatch.maxEnemies;
     return Math.max(1, Math.round(currentLevel.maxEnemies * S.monsterMax));
 }
 function spawnEnemy(forcedDir = null) {
@@ -298,6 +304,8 @@ function triggerPlatformBump(player, plat, hitX) {
     });
     addParticles(hitX, plat.y, currentLevel.brickHighlight, 8, 3);
 
+    if (teamMatch) teamShockwave(player, plat, hitX);
+
     // Vérifier tous les ennemis posés sur cette plateforme à portée
     enemies.forEach((enemy) => {
         const enemyCenterX = enemy.x + enemy.w / 2;
@@ -337,6 +345,7 @@ function bumpEnemy(enemy, player) {
         enemy.state = 'stunned';
         enemy.stunTimer = Math.round(S.stun * 60);
         enemy.vx = 0;
+        countFlip(player, enemy);
         audio.stun();
         addParticles(enemy.x + enemy.w / 2, enemy.y, '#fde047', 12, 4);
         addFloatingText(enemy.x, enemy.y - 12, 'ÉTOURDI !', '#fde047');
@@ -362,20 +371,24 @@ function triggerPowBlock(player) {
             enemy.state = 'stunned';
             enemy.stunTimer = Math.round(S.stun * 60);
             enemy.vx = 0;
+            countFlip(player, enemy);
         }
     });
+    if (teamMatch) teamPow(player);
 }
 
 /**
  * Attribution de points et vérification de victoire
  */
 function awardPoint(player, reasonText = '+1 PT') {
+    if (teamMatch) return; // team modes have their own score
     player.score++;
     addFloatingText(player.x, player.y - 24, reasonText, '#4ade80');
     checkVictoryCondition();
 }
 
 function damagePlayer(target, attacker = null) {
+    if (teamMatch) { teamDamage(target, attacker); return; }
     if (target.invulnTimer > 0) return;
     target.hearts--;
     target.invulnTimer = Math.round(S.invuln * 60);
@@ -392,7 +405,7 @@ function damagePlayer(target, attacker = null) {
 }
 
 function checkVictoryCondition() {
-    if (gameState !== 'playing') return;
+    if (gameState !== 'playing' || teamMatch) return;
     const p1 = players[0];
     const p2 = players[1];
 
@@ -422,6 +435,7 @@ function checkVictoryCondition() {
         titleEl.className = `font-arcade text-lg sm:text-2xl mb-2 leading-relaxed ${winner.id === 1 ? 'text-sky-400' : 'text-rose-400'}`;
         subEl.textContent = `${reason} - Score : ${p1.score} à ${p2.score}`;
         document.getElementById('victory-overlay').classList.remove('hidden');
+        recordDuel(winner);
         lockVictoryInput();
         if (onlineRole === 'host') {
             net.send({ t: 'over', title: titleEl.textContent, w: winner.id, sub: subEl.textContent });
@@ -507,10 +521,98 @@ function computeAIInputs(ai) {
 let playerBumpCooldown = 0;
 
 /**
+ * Movement of one fighter for one step, without any side effect: also used by the AI planner
+ */
+function movePlayer(p, moveLeft, moveRight, wantJump) {
+    const moved = { jumped: false, pow: false, bumps: [], feet: 0 };
+
+    // Accélération horizontale et friction (adaptée à l'arène, ex: glace)
+    if (moveLeft) {
+        p.vx -= currentLevel.accel;
+        p.facing = -1;
+    }
+    if (moveRight) {
+        p.vx += currentLevel.accel;
+        p.facing = 1;
+    }
+
+    // Limite de vitesse max du héros
+    const maxSpeed = p.hero.speed * S.playerSpeed;
+    if (p.vx > maxSpeed) p.vx = maxSpeed;
+    if (p.vx < -maxSpeed) p.vx = -maxSpeed;
+
+    if (!moveLeft && !moveRight) {
+        p.vx *= currentLevel.friction;
+        if (Math.abs(p.vx) < 0.1) p.vx = 0;
+    }
+
+    // Saut
+    if (wantJump && p.onGround) {
+        p.vy = p.hero.jumpForce * S.jumpPower;
+        p.onGround = false;
+        moved.jumped = true;
+        moved.feet = p.y + p.h;
+    }
+
+    // Gravité
+    p.vy += GRAVITY;
+    if (p.vy > 13) p.vy = 13;
+
+    // Déplacement horizontal + wrap
+    p.x += p.vx;
+    wrapEntity(p);
+
+    // Déplacement vertical & collisions plateformes
+    const prevY = p.y;
+    p.y += p.vy;
+    p.onGround = false;
+
+    // Collision avec le sol principal
+    if (p.y + p.h >= FLOOR_Y) {
+        p.y = FLOOR_Y - p.h;
+        p.vy = 0;
+        p.onGround = true;
+    }
+
+    // Collision avec le Bloc POW central (in team modes the block stays solid while recharging)
+    if ((powBlock.charges > 0 || powBlock.solid) && checkAABB(p, powBlock)) {
+        if (p.vy < 0 && prevY >= powBlock.y + powBlock.h - 8) {
+            p.y = powBlock.y + powBlock.h;
+            p.vy = 1.5;
+            moved.pow = true;
+        } else if (p.vy > 0 && prevY + p.h <= powBlock.y + 10) {
+            p.y = powBlock.y - p.h;
+            p.vy = 0;
+            p.onGround = true;
+        }
+    }
+
+    // Collisions avec les plateformes de briques
+    for (const plat of currentLevel.platforms) {
+        if (checkAABB(p, plat)) {
+            // Atterrissage par le dessus
+            if (p.vy >= 0 && prevY + p.h <= plat.y + 12) {
+                p.y = plat.y - p.h;
+                p.vy = 0;
+                p.onGround = true;
+            }
+            // Frappe par le dessous avec la tête !
+            else if (p.vy < 0 && prevY >= plat.y + plat.h - 12) {
+                p.y = plat.y + plat.h;
+                p.vy = 2.0;
+                moved.bumps.push(plat);
+            }
+        }
+    }
+    return moved;
+}
+
+/**
  * Mise à jour de la physique des joueurs
  */
 function updatePlayers() {
     players.forEach((p) => {
+        if (p.out > 0) return; // knocked out in a team mode, waiting to respawn
         if (p.invulnTimer > 0) p.invulnTimer--;
 
         // Lecture des commandes
@@ -518,7 +620,12 @@ function updatePlayers() {
         let moveRight = false;
         let wantJump = false;
 
-        if (p.isAI) {
+        if (teamMatch) {
+            const cmd = teamInput(p);
+            moveLeft = cmd.left;
+            moveRight = cmd.right;
+            wantJump = cmd.jump;
+        } else if (p.isAI) {
             const delay = [1, 10, 2, 1][Math.round(S.aiLevel)] || 2;
             if (!p.aiCmd || frameCount % delay === 0) p.aiCmd = computeAIInputs(p);
             moveLeft = p.aiCmd.left;
@@ -541,91 +648,21 @@ function updatePlayers() {
             wantJump = keys['ArrowUp'] || keys['Enter'] || !!(pd && pd.j);
         }
 
-        // Accélération horizontale et friction (adaptée à l'arène, ex: glace)
-        if (moveLeft) {
-            p.vx -= currentLevel.accel;
-            p.facing = -1;
-        }
-        if (moveRight) {
-            p.vx += currentLevel.accel;
-            p.facing = 1;
-        }
-
-        // Limite de vitesse max du héros
-        const maxSpeed = p.hero.speed * S.playerSpeed;
-        if (p.vx > maxSpeed) p.vx = maxSpeed;
-        if (p.vx < -maxSpeed) p.vx = -maxSpeed;
-
-        if (!moveLeft && !moveRight) {
-            p.vx *= currentLevel.friction;
-            if (Math.abs(p.vx) < 0.1) p.vx = 0;
-        }
-
-        // Saut
-        if (wantJump && p.onGround) {
-            p.vy = p.hero.jumpForce * S.jumpPower;
-            p.onGround = false;
+        p.prevBottom = p.y + p.h;
+        const moved = movePlayer(p, moveLeft, moveRight, wantJump);
+        if (moved.jumped) {
             audio.jump();
-            addParticles(p.x + p.w / 2, p.y + p.h, '#cbd5e1', 5, 2);
+            addParticles(p.x + p.w / 2, moved.feet, '#cbd5e1', 5, 2);
         }
-
-        // Gravité
-        p.vy += GRAVITY;
-        if (p.vy > 13) p.vy = 13;
-
-        // Déplacement horizontal + wrap
-        p.x += p.vx;
-        wrapEntity(p);
-
-        // Déplacement vertical & collisions plateformes
-        const prevY = p.y;
-        p.y += p.vy;
-        p.onGround = false;
-
-        // Collision avec le sol principal
-        if (p.y + p.h >= FLOOR_Y) {
-            p.y = FLOOR_Y - p.h;
-            p.vy = 0;
-            p.onGround = true;
-        }
-
-        // Collision avec le Bloc POW central
-        if (powBlock.charges > 0 && checkAABB(p, powBlock)) {
-            if (p.vy < 0 && prevY >= powBlock.y + powBlock.h - 8) {
-                p.y = powBlock.y + powBlock.h;
-                p.vy = 1.5;
-                triggerPowBlock(p);
-            } else if (p.vy > 0 && prevY + p.h <= powBlock.y + 10) {
-                p.y = powBlock.y - p.h;
-                p.vy = 0;
-                p.onGround = true;
-            }
-        }
-
-        // Collisions avec les plateformes de briques
-        for (const plat of currentLevel.platforms) {
-            if (checkAABB(p, plat)) {
-                // Atterrissage par le dessus
-                if (p.vy >= 0 && prevY + p.h <= plat.y + 12) {
-                    p.y = plat.y - p.h;
-                    p.vy = 0;
-                    p.onGround = true;
-                }
-                // Frappe par le dessous avec la tête !
-                else if (p.vy < 0 && prevY >= plat.y + plat.h - 12) {
-                    p.y = plat.y + plat.h;
-                    p.vy = 2.0;
-                    triggerPlatformBump(p, plat, p.x + p.w / 2);
-                }
-            }
-        }
+        if (moved.pow) triggerPowBlock(p);
+        moved.bumps.forEach((plat) => triggerPlatformBump(p, plat, p.x + p.w / 2));
 
         if (Math.abs(p.vx) > 0.4) p.animFrame += 0.25;
         else p.animFrame = 0;
     });
 
     // Rebond amical si les deux joueurs se percutent en l'air
-    if (players.length === 2 && checkAABB(players[0], players[1])) {
+    if (!teamMatch && players.length === 2 && checkAABB(players[0], players[1])) {
         const p1 = players[0];
         const p2 = players[1];
         const push = p1.x < p2.x ? -3.5 : 3.5;
@@ -738,6 +775,7 @@ function updateEnemies() {
         // Interactions Joueurs <-> Ennemis
         let enemyRemoved = false;
         for (const p of players) {
+            if (p.out > 0) continue;
             if (checkAABB(p, e)) {
                 if (e.state === 'stunned') {
                     // Le joueur donne un coup de pied dans l'ennemi étourdi !
@@ -752,7 +790,10 @@ function updateEnemies() {
                     awardPoint(p, '+1 ÉJECTÉ !');
                 } else if (e.state === 'sliding') {
                     // Un ennemi glissant blesse l'adversaire (mais pas celui qui vient de le lancer pendant 20 frames)
-                    if (e.kickedBy && e.kickedBy.id === p.id && KICK_FRAMES - e.stunTimer < KICK_SAFE_FRAMES) {
+                    // In team modes a kicked monster never hurts the kicker's own team
+                    if (teamMatch && e.kickedBy && e.kickedBy.team === p.team) {
+                        // No friendly fire
+                    } else if (e.kickedBy && e.kickedBy.id === p.id && KICK_FRAMES - e.stunTimer < KICK_SAFE_FRAMES) {
                         // Protection courte au moment du tir
                     } else {
                         damagePlayer(p, e.kickedBy);
@@ -891,9 +932,9 @@ function drawBackgroundAndArena() {
     }
 
     // Bloc POW central
-    if (powBlock.charges > 0) {
+    if (powBlock.charges > 0 || powBlock.solid) {
         const py = powBlock.y - (powBlock.bumpTimer > 0 ? 8 : 0);
-        ctx.fillStyle = '#0284c7';
+        ctx.fillStyle = powBlock.charges > 0 ? '#0284c7' : '#334155';
         ctx.fillRect(powBlock.x, py, powBlock.w, powBlock.h);
         ctx.strokeStyle = '#bae6fd';
         ctx.lineWidth = 3;

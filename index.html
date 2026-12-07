@@ -76,6 +76,47 @@
         body.fs canvas { width: min(100vw, calc((100vh - 46px) * 1.5)); width: min(100vw, calc((100dvh - 46px) * 1.5)); border-radius: 0; }
         /* Tailwind's reset makes the SVG a block: keep the pause icon centred */
         button.sj-fab { display: flex; align-items: center; justify-content: center; padding: 0; }
+        /* Team modes: entry on the title screen, setup screen, record line (plain CSS) */
+        #team-entry { max-width: 48rem; margin: 0 auto 24px; padding: 12px; border: 1px solid #7c5cbf; border-radius: 12px; background: rgba(30, 20, 56, .6); }
+        #team-entry .te-title { font-family: 'Press Start 2P', monospace; font-size: 11px; color: #d8b4fe; margin-bottom: 10px; text-align: center; }
+        #team-entry .te-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+        #team-entry button { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 2px solid #4c3a73; border-radius: 12px; background: #1e293b; color: #fff; text-align: left; cursor: pointer; font: 700 14px Inter, sans-serif; }
+        #team-entry button small { display: block; font-weight: 400; font-size: 12px; color: #d8b4fe; }
+        #team-entry button:hover { border-color: #c084fc; }
+        #team-entry button:disabled { opacity: .45; cursor: not-allowed; }
+        #team-entry p { margin: 8px 0 0; text-align: center; font-size: 11px; color: #94a3b8; }
+        #teams-screen { width: 100%; padding: 16px; border: 1px solid #334155; border-radius: 16px; background: rgba(15, 23, 42, .96); }
+        #teams-screen.hidden { display: none; }
+        #teams-screen h2 { margin: 0 0 4px; text-align: center; font: 16px 'Press Start 2P', monospace; color: #fff; line-height: 1.5; }
+        #teams-screen .eq-note { margin: 0 0 12px; text-align: center; font-size: 12px; color: #94a3b8; }
+        #teams-screen h3 { margin: 12px 0 6px; text-align: center; font: 700 11px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #94a3b8; }
+        #teams-screen .eq-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+        #teams-screen .eq-chip { padding: 8px 12px; border: 2px solid #334155; border-radius: 10px; background: #1e293b; color: #cbd5e1; font: 600 12px Inter, sans-serif; cursor: pointer; }
+        #teams-screen .eq-chip.on { border-color: #fbbf24; background: #3b2a08; color: #fde68a; }
+        #teams-screen .eq-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; max-width: 760px; margin: 12px auto 0; }
+        #teams-screen .eq-team { padding: 10px; border: 2px solid; border-radius: 12px; background: rgba(2, 6, 23, .6); }
+        #teams-screen .eq-team h4 { margin: 0 0 6px; text-align: center; font: 11px 'Press Start 2P', monospace; }
+        #teams-screen .eq-slot { margin-top: 8px; padding: 8px; border-radius: 10px; background: #0f172a; }
+        #teams-screen .eq-slot .eq-chip { padding: 6px 10px; }
+        #teams-screen .eq-hero { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+        #teams-screen .eq-hero span { flex: 1; text-align: center; font-size: 13px; color: #fff; }
+        #teams-screen .eq-hero small { display: block; font-size: 11px; color: #94a3b8; }
+        #teams-screen .eq-actions { position: sticky; bottom: 0; z-index: 30; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 14px -16px -16px; padding: 12px 16px; border-top: 1px solid #334155; border-radius: 0 0 16px 16px; background: rgba(15, 23, 42, .97); }
+        #teams-screen .eq-go { padding: 12px 28px; border: 0; border-radius: 12px; background: linear-gradient(90deg, #f59e0b, #ea580c); color: #020617; font: 14px 'Press Start 2P', monospace; cursor: pointer; }
+        #victory-record { margin: -14px 0 16px; color: #fde047; font: 700 14px Inter, sans-serif; }
+        #victory-record:empty { display: none; }
+        #btn-team-title { padding: 12px 20px; border: 1px solid #475569; border-radius: 12px; background: #1e293b; color: #fff; font: 600 14px Inter, sans-serif; cursor: pointer; }
+        #btn-team-title.hidden { display: none; }
+        /* Phone held upright: the end screen must fit inside the small arena */
+        @media (max-width: 600px) {
+            #victory-overlay { padding: 6px; justify-content: safe center; overflow-y: auto; }
+            #victory-badge { display: none; }
+            #victory-title { font-size: 11px; margin-bottom: 4px; }
+            #victory-subtitle { font-size: 11px; margin-bottom: 6px; }
+            #victory-record { margin: -2px 0 6px; font-size: 11px; }
+            #victory-overlay button { padding: 7px 10px; font-size: 11px; }
+            #victory-overlay .flex-wrap { gap: 6px; }
+        }
         /* Online pause notice, drawn above the common menu */
         #net-banner { position: fixed; left: 12px; right: 12px; bottom: 12px; margin: 0 auto; width: fit-content; max-width: calc(100% - 24px); z-index: 2147483001; pointer-events: none; padding: 8px 14px; border-radius: 10px; border: 1px solid #34d399; background: rgba(6, 30, 24, .94); color: #d1fae5; font-size: 13px; line-height: 1.35; text-align: center; }
         /* Commandes tactiles : sur tout appareil tactile, y compris en paysage (superposées au jeu) */
@@ -88,7 +129,7 @@
             .portrait-tip { display: block; }
         }
         @media (pointer: coarse) and (orientation: landscape) {
-            #touch-bar { position: fixed; left: 10px; right: 10px; bottom: 10px; pointer-events: none; z-index: 20; border: 0; padding: 0; }
+            #touch-bar { position: fixed; left: 10px; right: 10px; bottom: 10px; width: auto; pointer-events: none; z-index: 20; border: 0; padding: 0; }
             #touch-bar button { pointer-events: auto; opacity: 0.55; height: 64px; }
             #touch-left, #touch-right { width: 76px; }
             #touch-jump { width: 120px; }
@@ -203,6 +244,16 @@
                 </div>
             </div>
 
+            <!-- Modes en équipe (local) -->
+            <div id="team-entry">
+                <div class="te-title">NOUVEAU : MODES EN ÉQUIPE</div>
+                <div class="te-grid">
+                    <button type="button" data-team-mode="zone"><span>Défense de zone<small>Tenez la zone, un point par seconde</small></span><span>🎯</span></button>
+                    <button type="button" data-team-mode="flag"><span>Capture du drapeau<small>Volez leur drapeau, gardez le vôtre</small></span><span>🚩</span></button>
+                </div>
+                <p id="team-entry-note"></p>
+            </div>
+
             <!-- Panneau du duel en ligne -->
             <div id="online-panel" class="hidden mb-6 max-w-3xl mx-auto bg-slate-950/60 border border-emerald-900/60 rounded-xl p-4">
                 <div class="font-arcade text-xs text-emerald-400 mb-3">DUEL EN LIGNE</div>
@@ -314,6 +365,25 @@
             </div>
         </section>
 
+        <!-- ÉCRAN DES MODES EN ÉQUIPE -->
+        <section id="teams-screen" class="hidden" aria-label="Modes en équipe">
+            <h2>MODES EN ÉQUIPE</h2>
+            <p class="eq-note">Sur cet appareil uniquement : ces modes ne se jouent pas en ligne.</p>
+            <div class="eq-row" id="eq-modes"></div>
+            <p class="eq-note" id="eq-mode-desc" style="margin-top:8px"></p>
+            <div class="eq-row" id="eq-formats"></div>
+            <h3>Arène</h3>
+            <div class="eq-row" id="eq-levels"></div>
+            <div class="eq-teams" id="eq-teams"></div>
+            <h3>Difficulté de l'IA</h3>
+            <div class="eq-row" id="eq-difficulty"></div>
+            <p class="eq-note" id="eq-controls" style="margin-top:10px"></p>
+            <div class="eq-actions">
+                <button type="button" class="eq-chip" id="btn-teams-back">Retour</button>
+                <button type="button" class="eq-go" id="btn-teams-start">JOUER !</button>
+            </div>
+        </section>
+
         <!-- ÉCRAN DE JEU (CANVAS + CONTROLES TACTILES MOBILES) -->
         <section id="game-screen" class="hidden w-full flex flex-col items-center">
             <div class="relative w-full flex justify-center">
@@ -326,6 +396,7 @@
                     </div>
                     <h2 id="victory-title" class="font-arcade text-xl sm:text-3xl text-white mb-2 leading-relaxed">VICTOIRE DU JOUEUR 1 !</h2>
                     <p id="victory-subtitle" class="text-sm text-slate-300 mb-6 max-w-md">Score final : 5 à 2</p>
+                    <p id="victory-record" role="status"></p>
                     <div class="flex flex-wrap justify-center gap-3">
                         <button id="btn-next-arena" class="btn-retro px-5 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm">
                             Arène Suivante ➔
@@ -336,6 +407,7 @@
                         <button id="btn-back-setup" class="btn-retro px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm border border-slate-600">
                             Changer Héros / Arène
                         </button>
+                        <button type="button" id="btn-team-title" class="hidden">Menu principal</button>
                     </div>
                 </div>
             </div>
@@ -363,7 +435,7 @@
 
     </main>
 
-    <footer id="version" class="text-[10px] text-slate-600 mt-2">Bataille des Champions - version 4.1 (7 décembre 2026)</footer>
+    <footer id="version" class="text-[10px] text-slate-600 mt-2">Bataille des Champions - version 4.2 (7 décembre 2026)</footer>
 
     <script src="js/socle.js"></script>
     <script src="js/jeu-1.js"></script>
@@ -371,6 +443,9 @@
     <script src="js/jeu-3.js"></script>
     <script src="js/jeu-4.js"></script>
     <script src="js/jeu-5.js"></script>
+    <script src="js/records.js"></script>
+    <script src="js/equipes_ia.js"></script>
+    <script src="js/equipes.js"></script>
     <script src="js/jeu-6.js"></script>
     <script>
         // Enregistrement du service worker (jeu installable et utilisable hors ligne)

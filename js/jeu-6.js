@@ -48,7 +48,10 @@ const salleOptions = {
         ['Joueur 2 : bouger', '← →', 'Manette 2 : croix ou stick'],
         ['Joueur 2 : sauter', '↑ ou Entrée', 'A, B, X, Y ou croix haut'],
         ['En ligne (les deux)', 'Q D Z, Espace ou flèches', 'Manette 1'],
-        ['Menus', 'Flèches, Entrée', 'Croix, A'],
+        ['Menus', 'Flèches, Entrée', 'Croix, A (B : retour)'],
+        ['Équipes : attaquer', 'Sauter sur la tête', 'ou taper sous la brique'],
+        ['Zone : marquer', 'Rester seul dedans', '1 point par seconde'],
+        ['Drapeau : marquer', 'Rapporter le leur', 'le vôtre à la base'],
         ['Pause et réglages', 'Échap', 'Start'],
         ['Plein écran, vue, rendu', 'F, V, G', 'Boutons du haut'],
         ['Difficulté', 'Niveau de l\'IA (1 joueur)', '']
@@ -62,10 +65,12 @@ const salleOptions = {
     onTitle: () => returnToSetup(),
     canTitle: () => gameState !== 'menu',
     onLeave: () => leaveOnline(),
-    leaveWarning: 'La manche en cours (scores, cœurs) n\'est pas sauvegardée et sera perdue ; un duel en ligne sera coupé.\nVos réglages, l\'affichage et le son restent mémorisés.',
-    canOpenByKey: () => !introActive && performance.now() - introEndedAt > 300,
+    leaveWarning: 'La manche en cours (scores, cœurs) n\'est pas sauvegardée et sera perdue ; un duel en ligne sera coupé.\nVos réglages, l\'affichage, le son et les records restent mémorisés.',
+    canOpenByKey: () => !introActive && performance.now() - introEndedAt > 300 && !teamSetupOpen(),
     canOpenByPad: () => !introActive && performance.now() - introEndedAt > 300,
-    button: { top: '10px', left: '10px', position: 'absolute' }
+    button: { top: '10px', left: '10px', position: 'absolute' },
+    saveKeys: [SETTINGS_KEY, DISPLAY_KEY, SOUND_KEY, TEAM_KEY],
+    records: recordRows
 };
 
 // The common menu has no setter for the difficulty: the game level is written to its

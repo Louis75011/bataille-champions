@@ -1,6 +1,6 @@
 # Bataille des Champions
 
-Jeu d'arcade 16 bits en duel, jouable directement dans le navigateur : un joueur contre l'IA, deux joueurs sur le même clavier, ou **duel en ligne à distance**.
+Jeu d'arcade 16 bits en duel, jouable directement dans le navigateur : un joueur contre l'IA, deux joueurs sur le même clavier, **duel en ligne à distance**, ou en équipe : **Défense de zone** et **Capture du drapeau**.
 
 **Jouer en ligne : https://bataille-champions.vercel.app**
 
@@ -19,11 +19,35 @@ Frappez le dessous des plateformes pour renverser les monstres, puis poussez-les
 - **Intro** au démarrage (deux signatures animées), qui se passe d'une touche, d'un clic, d'un toucher ou d'un bouton de manette, et se désactive dans le menu (case « Afficher l'intro au démarrage »).
 - **Manettes** (Gamepad API) : première manette = joueur 1, seconde = joueur 2, côte à côte sur le même écran. Croix ou stick pour se déplacer, A/B/X/Y pour sauter, Start pour la pause. Dans les menus, la croix (ou le stick) déplace la sélection et A valide (A lance ou relance la partie) ; au clavier, les flèches et Entrée font de même.
 
+## Modes en équipe : Défense de zone et Capture du drapeau
+
+Depuis l'écran titre, bloc « Modes en équipe ». Un écran de préparation permet de choisir le mode, le format (**1 contre 1** ou **2 contre 2**), l'arène, et qui occupe chaque place (Joueur 1, Joueur 2 ou IA), chaque humain choisissant son héros : J1 contre J2, J1 contre l'IA, J1 et J2 ensemble contre deux IA, J1 et IA contre J2 et IA. Équipes **Azur** et **Rubis**. Ces modes se jouent **sur un seul appareil**, pas en ligne. Au tactile, un seul joueur (J1).
+
+- **Défense de zone** : 1 point par seconde tant que seule votre équipe est dans la zone ; à deux équipes dedans, personne ne marque. La zone se déplace toutes les 25 secondes. Premier à **40**, ou meilleur score après 3 minutes.
+- **Capture du drapeau** : rapportez le drapeau adverse à votre base pendant que le vôtre y est. Un porteur touché le lâche ; un drapeau à terre rentre quand son équipe le touche, ou seul au bout de 6 secondes. Premier à **3**, ou meilleur score après 4 minutes.
+- **Égalité** au temps : une minute de plus, le prochain point gagne ; sinon match nul.
+- **Attaquer** : sauter sur la tête d'un adversaire ou lui envoyer un monstre renversé le met K.O. (retour à la base 2 secondes plus tard). Frapper sous sa brique, déclencher le bloc POW ou le contact d'un monstre l'étourdit et lui fait lâcher le drapeau : le toucher alors le met K.O. Pas de tir ami.
+- Moins de monstres qu'en duel, pas de pièces, le bloc POW se recharge toutes les 30 secondes. Les bases et les zones sont placées là où tous les héros de la partie peuvent monter avec les réglages en cours.
+- L'**IA** suit la difficulté choisie (Facile, Normal, Difficile) ; à deux, elle se répartit les rôles.
+- En vue rapprochée, une flèche indique la zone ou les drapeaux hors de l'écran.
+
+Le code est dans `js/equipes.js` (règles, préparation, dessin) et `js/equipes_ia.js` (l'IA apprend au lancement les sauts possibles de chaque héros en rejouant la vraie physique du jeu).
+
+## Records et sauvegarde
+
+Menu pause, entrée **Records** : victoires contre l'IA, meilleure série et victoire la plus rapide en duel (par difficulté), plus grand nombre de monstres renversés en une manche, victoires et défaites en Zone et au Drapeau, plus belle victoire dans chacun. « Nouveau record ! » s'affiche à la fin de la partie.
+
+- Seules les parties **terminées** comptent ; une partie quittée n'enregistre rien. Le duel en ligne n'est pas compté.
+- La difficulté retenue est la plus basse utilisée pendant la partie. La victoire la plus rapide demande au moins 5 points à atteindre et 3 cœurs.
+- Les modes en équipe comptent quand tous les humains sont du même côté, face à des IA seules ; les matchs nuls ne comptent pas.
+
+Menu pause, entrée **Sauvegarde** : un code à copier pour emporter records, réglages, affichage, son et composition des équipes sur un autre appareil, puis à coller là-bas.
+
 ## Pause et réglages
 
-`Échap`, `Start` à la manette ou le bouton pause en haut à gauche ouvrent le menu commun de la salle de jeux : reprendre, volume des bruitages (le jeu n'a pas de musique), difficulté, plein écran, commandes, retour au titre, salle de jeux. La partie est entièrement figée pendant ce temps.
+`Échap`, `Start` à la manette ou le bouton pause en haut à gauche ouvrent le menu commun de la salle de jeux : reprendre, volume des bruitages (le jeu n'a pas de musique), difficulté, plein écran, records, sauvegarde, commandes, retour au titre, salle de jeux. La partie est entièrement figée pendant ce temps.
 
-- La **difficulté** (Facile, Normal, Difficile) est le même réglage que le curseur « Difficulté (IA) » du menu principal : elle ne concerne que le duel contre l'IA.
+- La **difficulté** (Facile, Normal, Difficile) est le même réglage que le curseur « Difficulté (IA) » du menu principal : elle concerne le duel contre l'IA et l'IA des modes en équipe.
 - Le bouton « Son » coupe tout ; son état et le volume sont mémorisés.
 - **En ligne** : la pause de l'hôte fige la partie des deux côtés. L'invité peut ouvrir le menu, mais la partie continue.
 - Quitter une manche en cours (bouton « Menu Principal », retour au titre, salle de jeux) demande confirmation : une manche n'est pas sauvegardée.
@@ -52,6 +76,8 @@ Clavier :
 | Joueur 2 | ← | → | ↑ ou Entrée |
 
 `Échap` : pause. `F` : plein écran. `V` : vue. `G` : rendu.
+
+En équipe : mêmes touches ; sans Joueur 2, les flèches pilotent aussi le Joueur 1. Sur l'écran de préparation, `Échap` ou B revient au titre.
 
 Le menu affiche aussi les commandes **selon l'appareil** : clavier, manette, tactile, avec le nombre de manettes détectées.
 
@@ -84,6 +110,9 @@ Le service worker exige `http://localhost` ou HTTPS : ouvrir le fichier directem
 index.html              la page (HTML et CSS) : menu, intro, écran de jeu
 js/socle.js             menu commun « Salle de jeux » (copie à l'identique, ne pas modifier ici)
 js/jeu-1.js ... jeu-6.js  le jeu en six morceaux chargés dans l'ordre (audio, données, réglages, moteur, rendu, entrées, duel en ligne, menu commun)
+js/records.js           records et « Nouveau record ! »
+js/equipes_ia.js        IA des modes en équipe (déplacements entre plateformes, rôles)
+js/equipes.js           Défense de zone et Capture du drapeau
 manifest.webmanifest    métadonnées d'installation
 sw.js                   service worker (mode hors ligne)
 icons/                  icônes de l'application
@@ -105,7 +134,7 @@ Après une modification de `index.html`, des scripts ou du CSS, incrémenter `VE
 - Nouveaux héros, arènes et ennemis (les tableaux `HEROES` et `LEVELS` se complètent à volonté)
 - Duel en ligne : relais TURN pour les réseaux restrictifs, reconnexion après coupure
 - Icônes PNG pour l'écran d'accueil de l'iPhone
-- Tableau des meilleurs scores
+- Modes en équipe en ligne
 - Séparer le script en modules
 
 ## Licence
