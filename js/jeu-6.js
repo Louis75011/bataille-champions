@@ -60,6 +60,7 @@ const salleOptions = {
     },
     onResume: () => releaseHeldInputs(),
     onTitle: () => returnToSetup(),
+    canTitle: () => gameState !== 'menu',
     onLeave: () => leaveOnline(),
     leaveWarning: 'La manche en cours (scores, cœurs) n\'est pas sauvegardée et sera perdue ; un duel en ligne sera coupé.\nVos réglages, l\'affichage et le son restent mémorisés.',
     canOpenByKey: () => !introActive && performance.now() - introEndedAt > 300,

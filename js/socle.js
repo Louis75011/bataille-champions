@@ -12,6 +12,7 @@
  *   controls: [['Action', 'Clavier', 'Manette'], ...],
  *   onPause: () => {}, onResume: () => {},
  *   onTitle: () => {},                     optional "Retour au titre" (asks first)
+ *   canTitle: () => true,                  false hides it (already on the title screen)
  *   onLeave: () => {},                     called just before leaving for the hub
  *   leaveWarning: 'text',                  what is lost when leaving
  *   canOpenByKey: () => true,              false lets Escape reach the game
@@ -94,7 +95,7 @@
       '.sj-value{color:#f6c453;white-space:nowrap}',
       '.sj-table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px}',
       '.sj-table td,.sj-table th{border-bottom:1px solid #35375a;padding:5px 4px;text-align:left;vertical-align:top}',
-      '.sj-fab{position:fixed;z-index:2147482000;width:38px;height:38px;border-radius:9px;border:1px solid #d9a441;background:rgba(21,22,43,.85);color:#f6c453;font-size:17px;cursor:pointer}'
+      '.sj-fab{position:fixed;z-index:2147482000;width:38px;height:38px;border-radius:9px;border:1px solid #d9a441;background:rgba(21,22,43,.85);color:#f6c453;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}'
     ].join('');
     document.head.appendChild(style);
     root = element('div', 'sj-veil');
@@ -187,7 +188,7 @@
         });
       }
       if (options.controls && options.controls.length) add_item('Commandes', { press: () => render('controls') });
-      if (options.onTitle) {
+      if (options.onTitle && (!options.canTitle || options.canTitle())) {
         add_item('Retour au titre', {
           press: () => ask('Revenir au titre ?\n' + (options.leaveWarning || 'La partie en cours sera interrompue.'), { ok: 'Revenir au titre' })
             .then((yes) => { if (yes) { close(); options.onTitle(); } })
