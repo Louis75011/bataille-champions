@@ -175,7 +175,8 @@ function heroFront(p, look, lvl, t) {
 }
 
 function drawHero(p) {
-    if (p.invulnTimer > 0 && Math.floor(p.invulnTimer / 4) % 2 === 0) return;
+    // Spawn blinking, except on a frozen screen: the bubbles must show the hero they point at.
+    if (p.invulnTimer > 0 && Math.floor(p.invulnTimer / 4) % 2 === 0 && !Salle.isOpen()) return;
 
     const lvl = DISP.gfx;
     const t = performance.now() / 1000;
@@ -588,6 +589,8 @@ function stepSim() {
     snapDirty = true;
 }
 
+let haltDrawn = false;
+
 function gameLoop(ts) {
     if (typeof ts !== 'number') ts = performance.now();
     updateNetPause();
@@ -595,9 +598,18 @@ function gameLoop(ts) {
         // Paused: nothing is simulated or redrawn, and no time is caught up afterwards
         lastTs = ts;
         accMs = 0;
+        // One still frame when the freeze begins, so that nobody is caught in a blink
+        if (!haltDrawn && Salle.isOpen()) {
+            const shake = screenShake;
+            screenShake = 0;
+            renderFrame();
+            screenShake = shake;
+            haltDrawn = true;
+        }
         animationFrameId = requestAnimationFrame(gameLoop);
         return;
     }
+    haltDrawn = false;
     if (!lastTs) lastTs = ts;
     accMs += Math.min(100, ts - lastTs);
     lastTs = ts;
