@@ -55,7 +55,7 @@ Menu pause, entrée **Sauvegarde** : un code à copier pour emporter records, r�
 
 `Échap`, `Start` à la manette ou le bouton pause en haut à gauche ouvrent le menu commun de la salle de jeux : reprendre, comment jouer, volume des bruitages (le jeu n'a pas de musique), difficulté, plein écran, records, sauvegarde, commandes, retour au titre, salle de jeux. La partie est entièrement figée pendant ce temps.
 
-- La **difficulté** (Facile, Normal, Difficile) est le même réglage que le curseur « Difficulté (IA) » du menu principal : elle concerne le duel contre l'IA et l'IA des modes en équipe.
+- La **difficulté** (Facile, Normal, Difficile) est le même réglage que le curseur « Difficulté (IA) » du menu principal : elle concerne le duel contre l'IA et l'IA des modes en équipe. Dans le duel : **Facile** hésite (une décision toutes les 10 images) ; **Normal** esquive les monstres qui viennent vers lui, prend les pièces à sa portée et vise le monstre étourdi le plus proche ; **Difficile** décide à chaque image, prend aussi les pièces en hauteur, renverse de préférence les monstres dont le coup partira vers le joueur et déclenche le bloc POW quand deux monstres marchent au sol.
 - Le bouton « Son » coupe tout ; son état et le volume sont mémorisés.
 - **En ligne** : la pause de l'hôte fige la partie des deux côtés. L'invité peut ouvrir le menu, mais la partie continue.
 - Quitter une manche en cours (bouton « Menu Principal », retour au titre, salle de jeux) demande confirmation : une manche n'est pas sauvegardée.
@@ -122,13 +122,18 @@ js/guide.js             bulles « Comment jouer » (textes et cibles de chaque �
 js/records.js           records et « Nouveau record ! »
 js/equipes_ia.js        IA des modes en équipe (déplacements entre plateformes, rôles)
 js/equipes.js           Défense de zone et Capture du drapeau
+css/tailwind.css        feuille Tailwind compilée (ne pas modifier à la main)
+outils/construire-css.sh  recompile css/tailwind.css après l'ajout de classes Tailwind (Node requis)
+outils/verifier_acces.js  contrôle que toutes les plateformes de chaque arène sont atteignables par chaque héros (à lancer après tout changement d'arène ou de héros)
 manifest.webmanifest    métadonnées d'installation
 sw.js                   service worker (mode hors ligne)
 icons/                  icônes de l'application
 vercel.json             en-têtes et réglages d'hébergement
 ```
 
-Les données du jeu (héros, coloris, arènes) sont regroupées dans `js/jeu-1.js` : `HEROES`, `SKINS` et `LEVELS` ; les réglages sont décrits par `DEFAULT_SETTINGS`, `PRESETS` et `SETTING_DEFS`. Ajouter un héros ou une arène revient à ajouter un objet à l'un de ces tableaux.
+Les données du jeu (héros, coloris, arènes) sont regroupées dans `js/jeu-1.js` : `HEROES`, `SKINS` et `LEVELS` ; les réglages sont décrits par `DEFAULT_SETTINGS`, `PRESETS` et `SETTING_DEFS`. Ajouter un héros ou une arène revient à ajouter un objet à l'un de ces tableaux, puis à lancer `node outils/verifier_acces.js` : règle retenue, jamais plus de 118 px entre deux étages utiles.
+
+Les héros sont dessinés un peu plus grands que leur boîte de collision (32 x 42, inchangée) et leur taille suit celle de l'écran ; chacun a son visage (visière, lunettes, casquette, heaume, capuche) et une expression (yeux écarquillés en l'air, croix après un coup, sourire du vainqueur). Au premier lancement sur un petit écran, la vue est « Rapprochée ».
 
 ## Déploiement
 
