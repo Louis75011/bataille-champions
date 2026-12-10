@@ -97,7 +97,8 @@ function loadDisplay() {
             };
         }
     } catch (e) { /* stockage indisponible */ }
-    return { view: 'full', gfx: 0, intro: true };
+    // Premier lancement : sur un petit ecran (telephone), la vue rapprochee par defaut
+    return { view: Math.min(window.innerWidth, window.innerHeight) < 600 ? 'near' : 'full', gfx: 0, intro: true };
 }
 function saveDisplay() {
     try { localStorage.setItem(DISPLAY_KEY, JSON.stringify(DISP)); } catch (e) { /* ignoré */ }

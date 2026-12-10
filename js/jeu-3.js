@@ -446,17 +446,44 @@ function checkVictoryCondition() {
 
 /**
  * Intelligence Artificielle tactique pour le mode 1 Joueur vs IA
+ * Facile (1) : le bot d'origine, une décision toutes les 10 images.
+ * Normal (2) : esquive seulement ce qui vient vers lui, prend les pièces à sa portée, vise le monstre étourdi le plus proche.
+ * Difficile (3) : en plus, prend aussi les pièces en hauteur, choisit le monstre étourdi dont le coup partira vers le joueur,
+ *                 et déclenche le bloc POW quand deux monstres au moins marchent au sol.
  */
 function computeAIInputs(ai) {
     const input = { left: false, right: false, jump: false };
     if (ai.aiJumpCooldown > 0) ai.aiJumpCooldown--;
+    if (ai.aiPowCd > 0) ai.aiPowCd--;
+    const level = Math.round(S.aiLevel);
+    const smart = level >= 2;
+    const hard = level >= 3;
+    const aiCx = ai.x + ai.w / 2;
+    const wrapDx = (fromX, toX) => {
+        let d = toX - fromX;
+        if (d > W / 2) d -= W;
+        if (d < -W / 2) d += W;
+        return d;
+    };
+    const foe = players.find((q) => q !== ai && !(q.out > 0)) || null;
 
-    // 1. Priorité : Éviter un ennemi glissant ou dangereux très proche
-    for (const e of enemies) {
-        const dx = (e.x + e.w / 2) - (ai.x + ai.w / 2);
+    // 1. Priorité : éviter un monstre glissant ou qui marche tout près (dès le niveau Normal, seulement s'il vient vers le bot)
+    // Difficile : plus prudent, et sans crainte pendant l'invulnérabilité qui suit une blessure
+    const dodgeR = hard ? 115 : 85;
+    for (const e of (hard && ai.invulnTimer > 30 ? [] : enemies)) {
+        const dx = (e.x + e.w / 2) - aiCx;
         const dy = Math.abs(e.y - ai.y);
-        if (dy < 45 && Math.abs(dx) < 85) {
+        // Un monstre lancé arrive vite (8 px par image) : le bot saute dès qu'il le voit venir
+        if (smart && e.state === 'sliding' && dy < 45 && Math.abs(dx) < (hard ? 210 : 170) && dx * e.vx < 0) {
+            if (ai.onGround && ai.aiJumpCooldown === 0) {
+                input.jump = true;
+                ai.aiJumpCooldown = 28;
+            }
+            return input;
+        }
+        if (dy < 45 && Math.abs(dx) < dodgeR) {
             if (e.state === 'sliding' || e.state === 'walk') {
+                if (smart && Math.abs(dx) >= 60 && dx * e.vx > 0) continue; // il s'éloigne
                 if (ai.onGround && ai.aiJumpCooldown === 0) {
                     input.jump = true;
                     ai.aiJumpCooldown = 28;
@@ -468,16 +495,55 @@ function computeAIInputs(ai) {
         }
     }
 
-    // 2. Chercher une cible : ennemi étourdi à pousser, sinon ennemi à frapper par dessous, sinon pièce
+    // 2. Chercher une cible : monstre étourdi à pousser, pièce, bloc POW, monstre à frapper par dessous
     let targetX = W / 2;
     let targetY = FLOOR_Y;
     let action = 'patrol';
 
-    const stunned = enemies.find(e => e.state === 'stunned');
-    if (stunned) {
+    let stunned = null;
+    if (!smart) {
+        stunned = enemies.find((e) => e.state === 'stunned') || null;
+    } else {
+        let bestScore = Infinity;
+        for (const e of enemies) {
+            if (e.state !== 'stunned') continue;
+            const ecx = e.x + e.w / 2;
+            let score = Math.hypot(e.x - ai.x, e.y - ai.y);
+            // Difficile : un coup qui part vers le joueur peut le toucher (point de KO)
+            if (hard && foe && wrapDx(ecx, foe.x + foe.w / 2) * wrapDx(aiCx, ecx) > 0 && Math.abs(foe.y - e.y) < 80) score -= 160;
+            if (score < bestScore) { bestScore = score; stunned = e; }
+        }
+    }
+
+    // Pièce à prendre : sur le même étage ; en hauteur seulement pour Difficile
+    let coin = null;
+    if (smart && coins.length > 0) {
+        let coinDist = hard ? 520 : 380;
+        for (const c of coins) {
+            const rise = (ai.y + ai.h) - (c.y + c.h);
+            const dxc = Math.abs(wrapDx(aiCx, c.x + c.w / 2));
+            const sameFloor = Math.abs(rise) < 40;
+            const above = hard && rise >= 40 && rise < 100 && dxc < 160;
+            if ((sameFloor || above) && dxc < coinDist) { coin = c; coinDist = dxc; }
+        }
+    }
+
+    const stunnedDist = stunned ? Math.abs(wrapDx(aiCx, stunned.x + stunned.w / 2)) : Infinity;
+    const walkers = hard ? enemies.filter((e) => e.state === 'walk' && (e.onGround || e.bouncing)).length : 0;
+    const onFloor = ai.y + ai.h >= FLOOR_Y - 2;
+
+    if (stunned && !(coin && stunnedDist > 200)) {
         targetX = stunned.x + stunned.w / 2;
         targetY = stunned.y;
         action = 'kick';
+    } else if (coin) {
+        targetX = coin.x + coin.w / 2;
+        targetY = coin.y;
+        action = 'coin';
+    } else if (hard && walkers >= 2 && powBlock.charges > 0 && ai.aiPowCd === 0 && onFloor) {
+        targetX = powBlock.x + powBlock.w / 2;
+        targetY = powBlock.y + powBlock.h;
+        action = 'pow';
     } else if (enemies.length > 0) {
         // Choisir l'ennemi le plus proche
         let best = enemies[0];
@@ -498,16 +564,20 @@ function computeAIInputs(ai) {
     }
 
     // Déplacement horizontal vers la cible (avec gestion simple du wrap-around)
-    let diffX = targetX - (ai.x + ai.w / 2);
-    if (diffX > W / 2) diffX -= W;
-    if (diffX < -W / 2) diffX += W;
+    const diffX = wrapDx(aiCx, targetX);
 
     if (diffX < -14) input.left = true;
     else if (diffX > 14) input.right = true;
 
     // Saut si la cible est plus haute ou si on est juste sous un ennemi à frapper
     if (ai.onGround && ai.aiJumpCooldown === 0) {
-        if (action === 'bump' && Math.abs(diffX) < 35 && ai.y > targetY - 15 && ai.y < targetY + 85) {
+        if (action === 'pow') {
+            if (Math.abs(diffX) < 14) {
+                input.jump = true;
+                ai.aiJumpCooldown = 25;
+                ai.aiPowCd = 900; // une seule tentative à la fois
+            }
+        } else if (action === 'bump' && Math.abs(diffX) < 35 && ai.y > targetY - 15 && ai.y < targetY + 85) {
             input.jump = true;
             ai.aiJumpCooldown = 25;
         } else if (targetY < ai.y - 45 && Math.abs(diffX) < 140) {
@@ -627,7 +697,7 @@ function updatePlayers() {
             moveRight = cmd.right;
             wantJump = cmd.jump;
         } else if (p.isAI) {
-            const delay = [1, 10, 2, 1][Math.round(S.aiLevel)] || 2;
+            const delay = [1, 10, 2, 1][Math.round(S.aiLevel)] || 2; // Facile hesite, Normal decide toutes les 2 images, Difficile a chaque image
             if (!p.aiCmd || frameCount % delay === 0) p.aiCmd = computeAIInputs(p);
             moveLeft = p.aiCmd.left;
             moveRight = p.aiCmd.right;

@@ -6,7 +6,7 @@
  * - PeerJS (duel en ligne) : mis en cache à la première utilisation.
  * Pour forcer une mise à jour chez tous les joueurs, incrémenter VERSION.
  */
-const VERSION = 'v4.3';
+const VERSION = 'v4.4';
 const CACHE = `champions-${VERSION}`;
 const CACHEABLE_HOSTS = ['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'unpkg.com'];
 // Same address as the stylesheet link of index.html
@@ -14,6 +14,7 @@ const FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Press+Start+2P&famil
 const SHELL = [
   './',
   'index.html',
+  'css/tailwind.css',
   'js/socle.js',
   'js/jeu-1.js',
   'js/jeu-2.js',

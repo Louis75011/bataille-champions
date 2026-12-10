@@ -174,6 +174,180 @@ function heroFront(p, look, lvl, t) {
     }
 }
 
+/**
+ * Visages des héros : chaque héros a sa tête (visière, lunettes de chantier, casquette, heaume, capuche...),
+ * et une expression qui suit l'état du jeu (normal, yeux écarquillés en l'air, croix après un coup, sourire du vainqueur).
+ * Tout se dessine dans le repère du héros, tourné vers la droite.
+ */
+const FACE_INK = '#0b1020';
+
+// Les héros sont dessinés un peu plus grands que leur boîte de collision (32x42) : cela ne change rien au jeu.
+let heroScaleNow = 1.2;
+function updateHeroScale() {
+    const w = canvas.clientWidth || W;
+    heroScaleNow = w < 700 ? 1.4 : (w < 1100 ? 1.25 : 1.15);
+}
+
+function faceExpression(p) {
+    if (gameState === 'gameover' && !teamMatch && players.length === 2) {
+        const other = players[0] === p ? players[1] : players[0];
+        if (p.hearts > 0 && (p.score > other.score || other.hearts <= 0)) return 'win';
+        if (p.hearts <= 0) return 'hurt';
+    }
+    if (p.dazeTimer > 0) return 'hurt';
+    if (!teamMatch && p.hearts < S.hearts && p.invulnTimer > Math.round(S.invuln * 60) - 40) return 'hurt';
+    if (!p.onGround) return 'wide';
+    return 'normal';
+}
+
+function drawEye(cx, cy, s, expr) {
+    ctx.save();
+    if (expr === 'hurt') {
+        ctx.strokeStyle = FACE_INK;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx - s / 2, cy - s / 2); ctx.lineTo(cx + s / 2, cy + s / 2);
+        ctx.moveTo(cx + s / 2, cy - s / 2); ctx.lineTo(cx - s / 2, cy + s / 2);
+        ctx.stroke();
+    } else if (expr === 'win') {
+        ctx.strokeStyle = FACE_INK;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx - s / 2, cy + s / 3); ctx.lineTo(cx, cy - s / 3); ctx.lineTo(cx + s / 2, cy + s / 3);
+        ctx.stroke();
+    } else {
+        const r = expr === 'wide' ? s * 0.62 : s * 0.5;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(cx, cy, r + 0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = FACE_INK;
+        ctx.beginPath(); ctx.arc(cx + r * 0.35, cy + 0.2, r * 0.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+}
+
+function drawMouth(x, y, w, expr) {
+    ctx.save();
+    ctx.strokeStyle = FACE_INK;
+    ctx.fillStyle = FACE_INK;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    if (expr === 'hurt') {
+        ctx.ellipse(x + w / 2, y + 1.5, w * 0.28, 1.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+    } else if (expr === 'wide') {
+        ctx.rect(x + w * 0.25, y, w * 0.5, 2.4);
+        ctx.fill();
+    } else if (expr === 'win') {
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + w / 2, y + 4, x + w, y);
+        ctx.stroke();
+    } else {
+        ctx.moveTo(x, y + 1);
+        ctx.lineTo(x + w, y + 1);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function drawFace(p, look, expr) {
+    const id = p.hero.id;
+    if (id === 'azur') {
+        // Chevalier : visière à fente éclairée
+        ctx.fillStyle = FACE_INK;
+        ctx.fillRect(1, -18, 11, 7);
+        ctx.strokeStyle = look.visor;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(1.5, -17.5, 10, 6);
+        drawEye(4.6, -14.5, 3.4, expr);
+        drawEye(9, -14.5, 3.4, expr);
+        drawMouth(4, -9.2, 5, expr);
+    } else if (id === 'carmin') {
+        // Éclaireur : lunettes de chantier sur un bandeau
+        ctx.fillStyle = look.secondary;
+        ctx.fillRect(-12, -17, 24, 3);
+        [4.3, 9.9].forEach((gx) => {
+            ctx.fillStyle = FACE_INK;
+            ctx.beginPath(); ctx.arc(gx, -14.5, 3.9, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = look.visor;
+            ctx.beginPath(); ctx.arc(gx, -14.5, 3, 0, Math.PI * 2); ctx.fill();
+            drawEye(gx, -14.5, 2.6, expr);
+        });
+        drawMouth(4.5, -9.2, 5.5, expr);
+    } else if (id === 'ocre') {
+        // Golem : arcade sourcilière de pierre, yeux qui brillent, bouche en fissure
+        ctx.fillStyle = FACE_INK;
+        ctx.beginPath();
+        ctx.moveTo(0, -19.5); ctx.lineTo(12, -17.5); ctx.lineTo(12, -15.7); ctx.lineTo(0, -17.7);
+        ctx.closePath();
+        ctx.fill();
+        if (expr === 'hurt' || expr === 'win') {
+            drawEye(3.5, -13.6, 3, expr);
+            drawEye(8.5, -13.2, 3, expr);
+        } else {
+            ctx.fillStyle = look.visor;
+            const s = expr === 'wide' ? 4 : 3;
+            ctx.fillRect(2, -15 + (4 - s) / 2, s, s);
+            ctx.fillRect(7, -14.6 + (4 - s) / 2, s, s);
+        }
+        drawMouth(2, -10, 9, expr === 'normal' ? 'normal' : expr);
+    } else if (id === 'jade') {
+        // Mage : lunettes rondes
+        ctx.strokeStyle = FACE_INK;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(0.8, -14.5); ctx.lineTo(-12, -14.5);
+        ctx.moveTo(7.7, -14.5); ctx.lineTo(6, -14.5);
+        ctx.stroke();
+        [4.3, 9.7].forEach((gx) => {
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            ctx.beginPath(); ctx.arc(gx, -14.5, 3.5, 0, Math.PI * 2); ctx.fill();
+            ctx.stroke();
+            ctx.beginPath(); ctx.arc(gx, -14.5, 3.5, 0, Math.PI * 2); ctx.stroke();
+            drawEye(gx, -14.5, 2.4, expr);
+        });
+        drawMouth(4.5, -9.2, 5, expr);
+    } else if (id === 'violet') {
+        // Funambule : casquette à large visière
+        ctx.fillStyle = look.secondary;
+        ctx.fillRect(-12, -22, 24, 5);
+        ctx.fillRect(1, -18, 16, 2.6);
+        ctx.fillStyle = look.visor;
+        ctx.fillRect(1, -18, 16, 0.9);
+        drawEye(4.6, -13.2, 3.2, expr);
+        drawEye(9.2, -13.2, 3.2, expr);
+        drawMouth(4.5, -9.2, 5, expr);
+    } else if (id === 'argent') {
+        // Gardien : heaume à fente en T
+        ctx.fillStyle = FACE_INK;
+        ctx.fillRect(5, -20, 3, 12);
+        ctx.fillRect(1, -16, 11, 3.2);
+        if (expr === 'hurt' || expr === 'win') {
+            drawEye(3.5, -14.4, 2.6, expr);
+            drawEye(9.5, -14.4, 2.6, expr);
+        } else {
+            ctx.fillStyle = look.visor;
+            const s = expr === 'wide' ? 2.8 : 2;
+            ctx.fillRect(2.2, -14.6 + (2.8 - s) / 2, s, s);
+            ctx.fillRect(8.8, -14.6 + (2.8 - s) / 2, s, s);
+        }
+    } else if (id === 'archer') {
+        // Archer : capuche, visage clair, traits de peinture sur les joues
+        ctx.fillStyle = look.secondary;
+        ctx.fillRect(-12, -21, 24, 3.5);
+        ctx.fillStyle = '#fde7c8';
+        ctx.fillRect(0, -17.5, 12, 10);
+        drawEye(4, -14, 3, expr);
+        drawEye(9, -14, 3, expr);
+        ctx.fillStyle = look.secondary;
+        ctx.fillRect(1.5, -11, 3, 1);
+        ctx.fillRect(7.5, -11, 3, 1);
+        drawMouth(4, -9, 4.5, expr);
+    } else {
+        ctx.fillStyle = look.visor;
+        ctx.fillRect(2, -16, 10, 5);
+    }
+}
+
 function drawHero(p) {
     // Spawn blinking, except on a frozen screen: the bubbles must show the hero they point at.
     if (p.invulnTimer > 0 && Math.floor(p.invulnTimer / 4) % 2 === 0 && !Salle.isOpen()) return;
@@ -185,8 +359,11 @@ function drawHero(p) {
     if (lvl >= 1) drawHeroHalo(p.x + p.w / 2, p.y + p.h / 2, look, lvl);
 
     ctx.save();
-    ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
-    ctx.scale(p.facing, 1);
+    // Echelle autour des pieds : le heros est dessine plus grand que sa boite de collision
+    const k = heroScaleNow;
+    ctx.translate(p.x + p.w / 2, p.y + p.h);
+    ctx.scale(p.facing * k, k);
+    ctx.translate(0, -p.h / 2);
 
     const walkOffset = p.onGround ? Math.sin(p.animFrame) * 3 : -2;
 
@@ -207,14 +384,21 @@ function drawHero(p) {
     ctx.fillStyle = look.visor;
     ctx.fillRect(-4, -25, 10, 4);
 
-    // Visière lumineuse
-    ctx.fillStyle = look.visor;
-    ctx.fillRect(2, -16, 10, 5);
+    // Contour clair : le heros reste lisible sur un fond sombre, meme tout petit
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(-12, -21, 24, 14);
+    ctx.strokeRect(-11, -8, 22, 20);
 
     // Bottes animées
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(-9, 12 + walkOffset, 8, 9);
     ctx.fillRect(2, 12 - walkOffset, 8, 9);
+    ctx.strokeRect(-9, 12 + walkOffset, 8, 9);
+    ctx.strokeRect(2, 12 - walkOffset, 8, 9);
+
+    // Visage : visiere, lunettes, casquette... selon le heros, et expression
+    drawFace(p, look, faceExpression(p));
 
     if (lvl >= 1) heroFront(p, look, lvl, t);
 
@@ -222,10 +406,10 @@ function drawHero(p) {
 
     // Badge joueur au-dessus de la tête
     if (teamMatch) { drawTeamBadge(p); return; }
-    ctx.font = 'bold 10px "Press Start 2P", monospace';
+    ctx.font = (k > 1.3 ? 'bold 12px' : 'bold 10px') + ' "Press Start 2P", monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = p.id === 1 ? '#38bdf8' : '#fb7185';
-    ctx.fillText(p.name, p.x + p.w / 2, p.y - 8);
+    ctx.fillText(p.name, p.x + p.w / 2, p.y + p.h - 46 * k - 6);
 }
 
 // Effets autour des monstres (niveaux 1 et 2)
@@ -501,6 +685,7 @@ function drawViewport(x0, y0, vw, vh, fx, fy, zoom, shakeX, shakeY) {
     ctx.restore();
 }
 function renderFrame() {
+    updateHeroScale();
     const view = currentView();
     const sx = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
     const sy = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
