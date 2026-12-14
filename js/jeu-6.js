@@ -62,8 +62,11 @@ const salleOptions = {
         ['En ligne (les deux)', 'Q D Z, Espace ou flèches', 'Manette 1'],
         ['Menus', 'Flèches, Entrée', 'Croix, A (B : retour)'],
         ['Équipes : attaquer', 'Sauter sur la tête', 'ou taper sous la brique'],
+        ['Nouveaux modes : attaquer', 'Saut sur la tête : étourdit', 'Second saut : K.O.'],
         ['Zone : marquer', 'Rester seul dedans', '1 point par seconde'],
         ['Drapeau : marquer', 'Rapporter le leur', 'le vôtre à la base'],
+        ['Mallette, télécommande', 'Toucher l\'objet pour le porter', 'Étourdir le porteur : il le lâche'],
+        ['Marteau frénétique', 'Le toucher : 7 s de coups', 'Il écrase les monstres'],
         ['Pause et réglages', 'Échap', 'Start'],
         ['Plein écran, vue, rendu', 'F, V, G', 'Boutons du haut'],
         ['Difficulté', 'Niveau de l\'IA (1 joueur)', '']

@@ -23,7 +23,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Champions">
-    <link rel="stylesheet" href="css/tailwind.css?v=4.5">
+    <link rel="stylesheet" href="css/tailwind.css?v=5.0">
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;800&family=Caveat:wght@700&display=swap" rel="stylesheet">
     <style>
         body {
@@ -85,6 +85,8 @@
         #team-entry button { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 2px solid #4c3a73; border-radius: 12px; background: #1e293b; color: #fff; text-align: left; cursor: pointer; font: 700 14px Inter, sans-serif; }
         #team-entry button small { display: block; font-weight: 400; font-size: 12px; color: #d8b4fe; }
         #team-entry button:hover { border-color: #c084fc; }
+        #team-entry button.te-new { border-color: #b45309; background: #2a1d10; }
+        #team-entry button.te-new:hover { border-color: #fbbf24; }
         #team-entry button:disabled { opacity: .45; cursor: not-allowed; }
         #team-entry p { margin: 8px 0 0; text-align: center; font-size: 11px; color: #94a3b8; }
         #teams-screen { width: 100%; padding: 16px; border: 1px solid #334155; border-radius: 16px; background: rgba(15, 23, 42, .96); }
@@ -95,6 +97,13 @@
         #teams-screen .eq-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
         #teams-screen .eq-chip { padding: 8px 12px; border: 2px solid #334155; border-radius: 10px; background: #1e293b; color: #cbd5e1; font: 600 12px Inter, sans-serif; cursor: pointer; }
         #teams-screen .eq-chip.on { border-color: #fbbf24; background: #3b2a08; color: #fde68a; }
+        #teams-screen .eq-group { margin: 10px 0 6px; text-align: center; font: 700 11px Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+        #teams-screen .eq-modegrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; max-width: 900px; margin: 0 auto; }
+        #teams-screen .eq-mode { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; text-align: center; }
+        #teams-screen .eq-mode .eq-mode-icon { font-size: 22px; line-height: 1; }
+        #teams-screen .eq-mode b { font-size: 13px; color: #fff; }
+        #teams-screen .eq-mode small { font-size: 11px; font-weight: 400; color: #94a3b8; line-height: 1.25; }
+        #teams-screen .eq-mode.on b { color: #fde68a; }
         #teams-screen .eq-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; max-width: 760px; margin: 12px auto 0; }
         #teams-screen .eq-team { padding: 10px; border: 2px solid; border-radius: 12px; background: rgba(2, 6, 23, .6); }
         #teams-screen .eq-team h4 { margin: 0 0 6px; text-align: center; font: 11px 'Press Start 2P', monospace; }
@@ -249,11 +258,9 @@
 
             <!-- Modes en équipe (local) -->
             <div id="team-entry">
-                <div class="te-title">NOUVEAU : MODES EN ÉQUIPE</div>
-                <div class="te-grid">
-                    <button type="button" data-team-mode="zone"><span>Défense de zone<small>Tenez la zone, un point par seconde</small></span><span>🎯</span></button>
-                    <button type="button" data-team-mode="flag"><span>Capture du drapeau<small>Volez leur drapeau, gardez le vôtre</small></span><span>🚩</span></button>
-                </div>
+                <div class="te-title">MODES EN ÉQUIPE : 2 CLASSIQUES, 5 NOUVEAUX</div>
+                <!-- Boutons créés par js/equipes.js à partir de TEAM_MODES -->
+                <div class="te-grid"></div>
                 <p id="team-entry-note"></p>
             </div>
 
@@ -438,19 +445,19 @@
 
     </main>
 
-    <footer id="version" class="text-[10px] text-slate-600 mt-2">Bataille des Champions - version 4.5 (14 décembre 2026)</footer>
+    <footer id="version" class="text-[10px] text-slate-600 mt-2">Bataille des Champions - version 5.0 (14 décembre 2026)</footer>
 
-    <script src="js/socle.js?v=4.5"></script>
-    <script src="js/jeu-1.js?v=4.5"></script>
-    <script src="js/jeu-2.js?v=4.5"></script>
-    <script src="js/jeu-3.js?v=4.5"></script>
-    <script src="js/jeu-4.js?v=4.5"></script>
-    <script src="js/jeu-5.js?v=4.5"></script>
-    <script src="js/records.js?v=4.5"></script>
-    <script src="js/equipes_ia.js?v=4.5"></script>
-    <script src="js/equipes.js?v=4.5"></script>
-    <script src="js/guide.js?v=4.5"></script>
-    <script src="js/jeu-6.js?v=4.5"></script>
+    <script src="js/socle.js?v=5.0"></script>
+    <script src="js/jeu-1.js?v=5.0"></script>
+    <script src="js/jeu-2.js?v=5.0"></script>
+    <script src="js/jeu-3.js?v=5.0"></script>
+    <script src="js/jeu-4.js?v=5.0"></script>
+    <script src="js/jeu-5.js?v=5.0"></script>
+    <script src="js/records.js?v=5.0"></script>
+    <script src="js/equipes_ia.js?v=5.0"></script>
+    <script src="js/equipes.js?v=5.0"></script>
+    <script src="js/guide.js?v=5.0"></script>
+    <script src="js/jeu-6.js?v=5.0"></script>
     <script>
         // Enregistrement du service worker (jeu installable et utilisable hors ligne)
         if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

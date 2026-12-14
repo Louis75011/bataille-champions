@@ -92,6 +92,9 @@ function recordRows() {
         ['Zone contre l\'IA (victoires-défaites)', tally('zone')],
         ['Zone : plus belle victoire', best('zone')],
         ['Drapeau contre l\'IA (victoires-défaites)', tally('flag')],
-        ['Drapeau : plus belle victoire', best('flag')]
+        ['Drapeau : plus belle victoire', best('flag')],
+        // The five modes of version 5.0, one line each
+        ...Object.keys(TEAM_MODES).filter((id) => !CLASSIC_MODES.includes(id))
+            .map((id) => [`${TEAM_MODES[id].name} contre l'IA (victoires-défaites)`, tally(id)])
     ];
 }

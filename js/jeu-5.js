@@ -633,10 +633,11 @@ function sendSnapshot() {
     const ST = { walk: 0, stunned: 1, sliding: 2 };
     net.send({
         t: 's',
-        p: players.map((p) => [r1(p.x), r1(p.y), r1(p.vx), r1(p.vy), p.facing, p.onGround ? 1 : 0, p.score, p.hearts, p.invulnTimer, r1(p.animFrame), HEROES.indexOf(p.hero), p.starTimer | 0]),
+        p: players.map((p) => [r1(p.x), r1(p.y), r1(p.vx), r1(p.vy), p.facing, p.onGround ? 1 : 0, p.score, p.hearts, p.invulnTimer, r1(p.animFrame), HEROES.indexOf(p.hero), p.starTimer | 0, p.hammerTimer | 0]),
         e: enemies.map((e) => [TY[e.type], r1(e.x), r1(e.y), e.dir, ST[e.state], e.angry ? 1 : 0, r1(e.animTimer), e.vx < 0 ? -1 : 1, e.red ? 1 : 0]),
         c: coins.map((c) => [r1(c.x), r1(c.y), r1(c.bob), c.life | 0]),
         st: stars.map((s) => [r1(s.x), r1(s.y), s.life | 0]),
+        hm: hammers.map((s) => [r1(s.x), r1(s.y), s.life | 0]),
         w: [powBlock.charges, powBlock.bumpTimer],
         sh: screenShake,
         ev: evQueue
@@ -661,6 +662,7 @@ function startGuestMatch(m) {
     enemies = [];
     coins = [];
     stars = [];
+    hammers = [];
     particles = [];
     floatingTexts = [];
     brickBumps = [];
@@ -699,6 +701,7 @@ function applySnapshot(m) {
         p.onGround = !!a[5]; p.score = a[6] | 0; p.hearts = a[7] | 0; p.invulnTimer = a[8] | 0; p.animFrame = a[9];
         p.hero = HEROES[clampHero(a[10])];
         p.starTimer = a[11] | 0;
+        p.hammerTimer = a[12] | 0;
     });
     enemies = (m.e || []).map((a) => ({
         type: TYPES[a[0]] || 'carapace', x: a[1], y: a[2], w: 34, h: 32, dir: a[3] < 0 ? -1 : 1,
@@ -706,10 +709,11 @@ function applySnapshot(m) {
     }));
     coins = (m.c || []).map((a) => ({ x: a[0], y: a[1], w: 20, h: 24, bob: a[2], life: a[3] | 0 }));
     stars = (m.st || []).map((a) => ({ x: a[0], y: a[1], w: 28, h: 28, life: a[2] | 0 }));
+    hammers = (m.hm || []).map((a) => ({ x: a[0], y: a[1], w: 28, h: 28, life: a[2] | 0 }));
     if (Array.isArray(m.w)) { powBlock.charges = m.w[0] | 0; powBlock.bumpTimer = m.w[1] | 0; }
     if ((m.sh | 0) > screenShake) screenShake = m.sh | 0;
     (m.ev || []).forEach((ev) => {
-        if (ev.s && ['jump', 'bump', 'stun', 'kick', 'pow', 'coin', 'pipe', 'star', 'hurt', 'win'].includes(ev.s)) audio[ev.s]();
+        if (ev.s && ['jump', 'bump', 'stun', 'kick', 'pow', 'coin', 'pipe', 'star', 'hammer', 'hurt', 'win'].includes(ev.s)) audio[ev.s]();
         else if (ev.p) addParticles(ev.p[0], ev.p[1], String(ev.p[2]), ev.p[3] | 0, Number(ev.p[4]) || 4);
         else if (ev.f) addFloatingText(ev.f[0], ev.f[1], String(ev.f[2]), String(ev.f[3]));
         else if (ev.b) brickBumps.push({ x: ev.b[0], y: ev.b[1], radius: ev.b[2], timer: 14 });

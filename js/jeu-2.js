@@ -8,7 +8,7 @@ const DEFAULT_SETTINGS = {
     gameSpeed: 1, playerSpeed: 1, jumpPower: 1, gravity: 1,
     monsterSpeed: 1, monsterMax: 1, spawnRate: 1,
     coinRate: 1, coinLife: 1,
-    starRate: 1, collision: 1,
+    starRate: 1, hammerRate: 1, collision: 1,
     hearts: 3, target: 5, stun: 5.5, pow: 3, invuln: 2, aiLevel: 2
 };
 // Coins only come out of a pipe when a monster is beaten (coinRate is kept for old saves, no longer used)
@@ -44,6 +44,7 @@ const SETTING_DEFS = [
     { key: 'spawnRate', label: 'Fréquence des monstres', min: 0.5, max: 2.5, step: 0.05, kind: 'x' },
     { key: 'coinLife', label: 'Durée de vie des pièces', min: 0.4, max: 3, step: 0.1, kind: 'x' },
     { key: 'starRate', label: 'Étoile angélique (rareté)', min: 0, max: 3, step: 0.5, kind: 'star' },
+    { key: 'hammerRate', label: 'Marteau frénétique (rareté)', min: 0, max: 3, step: 0.5, kind: 'star' },
     { key: 'collision', label: 'Collision entre personnages', min: 0, max: 1, step: 1, kind: 'bool' },
     { key: 'hearts', label: 'Vies (cœurs)', min: 1, max: 9, step: 1, kind: 'int' },
     { key: 'target', label: 'Points pour gagner', min: 1, max: 20, step: 1, kind: 'int' },

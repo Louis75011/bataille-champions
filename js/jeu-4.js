@@ -405,6 +405,7 @@ function drawHero(p) {
 
     ctx.restore();
 
+    drawHeroHammer(p);
     // Badge joueur au-dessus de la tête
     if (teamMatch) { drawTeamBadge(p); return; }
     drawStarAura(p, false);
@@ -683,6 +684,36 @@ function drawEnemies() {
             ctx.fillStyle = '#0f172a';
             ctx.fillRect(-7, -5, 4, 4);
             ctx.fillRect(4, -5, 4, 4);
+        } else if (e.type === 'roi') {
+            // The main monster of the Décapsuleur mode: a big armoured crab with a bottle cap on its head
+            ctx.scale(1.7, 1.6);
+            ctx.fillStyle = e.hp >= 3 ? '#c2410c' : (e.hp === 2 ? '#dc2626' : '#991b1b');
+            ctx.beginPath();
+            ctx.roundRect(-16, -10, 32, 20, 6);
+            ctx.fill();
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(-19, -15, 7, 8);
+            ctx.fillRect(12, -15, 7, 8);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-7, -5, 4, 4);
+            ctx.fillRect(4, -5, 4, 4);
+            // The cap: a round lid with a serrated edge
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            for (let k = 0; k < 20; k++) {
+                const a = k * Math.PI / 10;
+                const r = k % 2 === 0 ? 8.6 : 7;
+                ctx.lineTo(Math.cos(a) * r, -17 + Math.sin(a) * r * 0.6);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#fffbeb';
+            ctx.stroke();
+            ctx.fillStyle = '#fffbeb';
+            ctx.fillRect(-2.5, -18.5, 5, 2.4);
         } else {
             // Sphère bondissante violette
             ctx.fillStyle = '#a855f7';
@@ -698,24 +729,121 @@ function drawEnemies() {
         }
 
         ctx.restore();
+        if (e.type === 'roi') {
+            // Blows left before it flips: three pips above its head
+            for (let k = 0; k < 3; k++) {
+                ctx.fillStyle = k < e.hp ? '#fb923c' : 'rgba(15, 23, 42, 0.7)';
+                ctx.fillRect(e.x + e.w / 2 - 15 + k * 11, e.y - 22, 8, 5);
+                ctx.strokeStyle = '#fffbeb';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(e.x + e.w / 2 - 15 + k * 11, e.y - 22, 8, 5);
+            }
+        }
+    });
+}
+
+// Frantic hammer: a wooden mallet with an iron head. angle 0 = pointing forward, negative = raised.
+function drawMallet(angle, scale = 1) {
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(-4, -2.5, 38, 5);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(-4, -2.5, 38, 1.6);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(28, -10, 18, 20);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(28, 5, 18, 5);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(28, -10, 5, 20);
+    ctx.fillRect(41, -10, 5, 20);
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 1.3;
+    ctx.strokeRect(28, -10, 18, 20);
+    ctx.restore();
+}
+function drawHammers() {
+    const t = performance.now() / 1000;
+    hammers.forEach((h) => {
+        // Blinks when it is about to leave
+        if (h.life < 180 && Math.floor(h.life / 6) % 2 === 0) return;
+        const cx = h.x + h.w / 2;
+        const cy = h.y + h.h / 2;
+        glowDot(cx, cy, 36 + Math.sin(t * 7) * 4, '#fb923c', 0.5);
+        ctx.save();
+        ctx.translate(cx - 10, cy + 8);
+        drawMallet(-0.9 + Math.sin(t * 6) * 0.25, 0.75);
+        ctx.restore();
+        ctx.fillStyle = '#fff7ed';
+        for (let i = 0; i < 3; i++) {
+            const a = t * 2.6 + i * 2.09;
+            ctx.fillRect(cx + Math.cos(a) * 22 - 1.5, cy + Math.sin(a) * 20 - 1.5, 3, 3);
+        }
+    });
+}
+// The hammer in the hands of a hero: raised, struck, raised again, every SWING_FRAMES
+function drawHeroHammer(p) {
+    if (!(p.hammerTimer > 0)) return;
+    // Blinks during its last two seconds
+    if (p.hammerTimer < 120 && Math.floor(p.hammerTimer / 6) % 2 === 0) return;
+    const ph = hammerPhase(p);
+    let a;
+    if (p.dazeTimer > 0) a = -1.4;
+    else if (ph < SWING_STRIKE[0]) a = -1.1 - (ph / SWING_STRIKE[0]) * 0.9;
+    else if (ph < SWING_STRIKE[1]) a = -2.0 + ((ph - SWING_STRIKE[0]) / (SWING_STRIKE[1] - SWING_STRIKE[0])) * 3.3;
+    else a = 1.3 - ((ph - SWING_STRIKE[1]) / (SWING_FRAMES - SWING_STRIKE[1])) * 2.4;
+    const k = heroScaleNow;
+    ctx.save();
+    ctx.translate(p.x + p.w / 2 + p.facing * 10, p.y + p.h * 0.5);
+    ctx.scale(p.facing, 1);
+    if (DISP.gfx >= 1 && hammerStriking(p)) glowDot(40, 8, 30, '#fb923c', 0.5);
+    drawMallet(a, 0.9 + (k - 1) * 0.3);
+    ctx.restore();
+}
+// Time left with the hammer (and, in a duel, with the star), under the top banner
+function drawPickupBars() {
+    players.forEach((p, i) => {
+        if (!(p.hammerTimer > 0)) return;
+        const right = teamMatch ? p.team === 1 : i === 1;
+        const barW = 130;
+        const x = right ? W - 100 - barW : 100;
+        const y = p.starTimer > 0 ? 100 : 76;
+        ctx.textAlign = right ? 'right' : 'left';
+        ctx.font = 'bold 11px "Press Start 2P", monospace';
+        ctx.fillStyle = '#fdba74';
+        ctx.fillText(`MARTEAU ${Math.ceil(p.hammerTimer / 60)} s`, right ? W - 100 : 100, y);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(x - 1, y + 6, barW + 2, 9);
+        ctx.fillStyle = p.hammerTimer < 120 ? '#f87171' : '#fb923c';
+        ctx.fillRect(x, y + 7, barW * p.hammerTimer / HAMMER_FRAMES, 7);
     });
 }
 
 function drawCoinsAndFX() {
     drawStars();
+    drawHammers();
     // Pièces
     coins.forEach((c) => {
         // A coin about to vanish blinks
         if (c.life !== undefined && c.life < 120 && Math.floor(c.life / 6) % 2 === 0) return;
         const offsetY = Math.sin(c.bob) * 3;
         if (DISP.gfx >= 1) glowDot(c.x + c.w / 2, c.y + c.h / 2 + offsetY, DISP.gfx >= 2 ? 28 : 18, '#fbbf24', 0.4);
-        ctx.fillStyle = '#fbbf24';
+        const big = c.value > 1;
+        ctx.fillStyle = big ? '#f97316' : '#fbbf24';
         ctx.beginPath();
-        ctx.ellipse(c.x + c.w / 2, c.y + c.h / 2 + offsetY, 9, 12, 0, 0, Math.PI * 2);
+        ctx.ellipse(c.x + c.w / 2, c.y + c.h / 2 + offsetY, big ? 16 : 9, big ? 19 : 12, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = big ? '#fff7ed' : '#fef08a';
+        ctx.lineWidth = big ? 3 : 2;
         ctx.stroke();
+        if (big) {
+            // The cap of the main monster: a big coin worth several points
+            ctx.fillStyle = '#fff7ed';
+            ctx.font = 'bold 14px "Press Start 2P", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(String(c.value), c.x + c.w / 2, c.y + c.h / 2 + offsetY + 6);
+        }
     });
 
     // Particules (additives au niveau flamboyant)
@@ -737,7 +865,7 @@ function drawCoinsAndFX() {
 }
 
 function drawHUD() {
-    if (teamMatch) { drawTeamHUD(); return; }
+    if (teamMatch) { drawTeamHUD(); drawPickupBars(); return; }
     // Bandeau HUD supérieur semi-transparent
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
     ctx.fillRect(0, 0, W, 56);
@@ -801,6 +929,7 @@ function drawHUD() {
         ctx.fillStyle = p.starTimer < 120 ? '#f87171' : '#fbbf24';
         ctx.fillRect(x, 83, barW * left, 7);
     });
+    drawPickupBars();
 }
 
 /**
@@ -937,8 +1066,15 @@ function stepSim() {
         && !players.some((p) => p.starTimer > 0) && Math.random() < 0.13 * S.starRate) {
         spawnStar();
     }
+    // The frantic hammer: a draw every 5 seconds after the first 15 seconds, one at a time; in the team modes
+    // only where the rules call for it (monsters to crush)
+    if (S.hammerRate > 0 && frameCount > 900 && frameCount % 300 === 0 && !hammers.length && (!teamMatch || teamMatch.hammer)
+        && !players.some((p) => p.hammerTimer > 0) && Math.random() < 0.12 * S.hammerRate) {
+        spawnHammer();
+    }
 
     updatePlayers();
+    updateHammerBlows();
     updateEnemies();
     updateCoinsAndParticles();
     if (teamMatch && gameState === 'playing') teamStep();

@@ -1,6 +1,6 @@
 # Bataille des Champions
 
-Jeu d'arcade 16 bits en duel, jouable directement dans le navigateur : un joueur contre l'IA, deux joueurs sur le même clavier, **duel en ligne à distance**, ou en équipe : **Défense de zone** et **Capture du drapeau**.
+Jeu d'arcade 16 bits en duel, jouable directement dans le navigateur : un joueur contre l'IA, deux joueurs sur le même clavier, **duel en ligne à distance**, ou en équipe : sept modes (**Défense de zone**, **Capture du drapeau** et, depuis la version 5.0, **Roi de la zone**, **Drapeau voyageur**, **Tenir la mallette**, **Centre hacker** et **Décapsuleur**).
 
 **Jouer en ligne : https://bataille-champions.vercel.app**
 
@@ -14,6 +14,7 @@ Frappez le dessous des plateformes pour renverser les monstres, puis poussez-les
 - Quatre types d'ennemis (dont la **tortue**, verte, parfois rouge : la rouge est plus rapide et saute), un bloc POW, des combos.
 - **Seule la pièce rapporte un point** : un monstre vaincu ne donne rien, mais une pièce sort alors d'un des deux tuyaux du haut, au hasard, et il faut aller la prendre avant qu'elle ne disparaisse. Les pièces ne tombent plus d'elles-mêmes (le curseur de fréquence des pièces a disparu des réglages). Faire perdre un cœur à l'adversaire ne rapporte plus de point non plus (il perd seulement son cœur).
 - **Étoile angélique** : un objet rare (en moyenne une par minute, réglable ou désactivable par le curseur « Étoile angélique (rareté) ») qui sort d'un tuyau et se balade en rebondissant. La prendre rend invincible pendant 8 secondes (durée affichée dans le bandeau du haut et par un halo autour du héros, qui clignote pendant les deux dernières secondes) et tue les monstres au toucher, chacun laissant sa pièce. Le bot la cherche aussi.
+- **Marteau frénétique** (version 5.0) : un second objet rare, plus rare encore que l'étoile (curseur « Marteau frénétique (rareté) », réglable de « Jamais » à « Très fréquent », « Rare » par défaut). Il sort aussi d'un tuyau du haut et rebondit ; le prendre arme le héros pendant **7 secondes** (durée affichée dans le bandeau du haut sous la forme « MARTEAU n s », marteau animé devant le héros). Le héros frappe alors tout seul, un coup toutes les 0,4 seconde, devant lui (portée courte) : un monstre touché est écrasé et laisse sa pièce (comme s'il avait été tué). Le gros monstre-capsule du Décapsuleur encaisse un coup par balancement puis est écrasé quand il est renversé. Avec la collision entre personnages activée, un coup repousse aussi l'adversaire (aucun dégât) ; désactivée, il ne touche que les monstres. Le héros étourdi ne frappe plus ; le marteau est perdu en cas de K.O. Le bot le cherche et s'en sert sur les monstres. Disponible en duel (contre l'IA, à deux, en ligne) et dans les cinq nouveaux modes en équipe, pas dans la Défense de zone ni la Capture du drapeau d'origine.
 - **Collision entre personnages** : case « Collision entre personnages » dans les réglages et dans le menu Pause (mémorisée). Désactivée, les héros se traversent : plus de rebond quand ils se percutent en duel, plus de poussée entre adversaires dans les modes en équipe.
 - Les pièces, les tortues et l'étoile concernent le duel (contre l'IA, à deux, en ligne) ; Défense de zone et Capture du drapeau gardent leur propre décompte.
 - Bruitages synthétisés en direct (Web Audio API), sans aucun fichier audio.
@@ -31,23 +32,35 @@ Frappez le dessous des plateformes pour renverser les monstres, puis poussez-les
 - Menu pause, entrée **Comment jouer** : les bulles de l'écran où l'on se trouve. En ligne, comme pour le menu, seul l'hôte fige la partie.
 - Les commandes nommées sont celles de l'appareil utilisé (clavier, manette ou tactile).
 
-## Modes en équipe : Défense de zone et Capture du drapeau
+## Modes en équipe : sept modes
 
 Depuis l'écran titre, bloc « Modes en équipe ». Un écran de préparation permet de choisir le mode, le format (**1 contre 1** ou **2 contre 2**), l'arène, et qui occupe chaque place (Joueur 1, Joueur 2 ou IA), chaque humain choisissant son héros : J1 contre J2, J1 contre l'IA, J1 et J2 ensemble contre deux IA, J1 et IA contre J2 et IA. Équipes **Azur** et **Rubis**. Ces modes se jouent **sur un seul appareil**, pas en ligne. Au tactile, un seul joueur (J1).
 
 - **Défense de zone** : 1 point par seconde tant que seule votre équipe est dans la zone ; à deux équipes dedans, personne ne marque. La zone se déplace toutes les 25 secondes. Premier à **40**, ou meilleur score après 3 minutes.
 - **Capture du drapeau** : rapportez le drapeau adverse à votre base pendant que le vôtre y est. Un porteur touché le lâche ; un drapeau à terre rentre quand son équipe le touche, ou seul au bout de 6 secondes. Premier à **3**, ou meilleur score après 4 minutes.
 - **Égalité** au temps : une minute de plus, le prochain point gagne ; sinon match nul.
-- **Attaquer** : sauter sur la tête d'un adversaire ou lui envoyer un monstre renversé le met K.O. (retour à la base 2 secondes plus tard). Frapper sous sa brique, déclencher le bloc POW ou le contact d'un monstre l'étourdit et lui fait lâcher le drapeau : le toucher alors le met K.O. Pas de tir ami.
-- Moins de monstres qu'en duel, pas de pièces, le bloc POW se recharge toutes les 30 secondes. Les bases et les zones sont placées là où tous les héros de la partie peuvent monter avec les réglages en cours.
+- **Attaquer, modes classiques (Zone et Drapeau)** : sauter sur la tête d'un adversaire ou lui envoyer un monstre renversé le met K.O. (retour à la base 2 secondes plus tard). Frapper sous sa brique, déclencher le bloc POW ou le contact d'un monstre l'étourdit et lui fait lâcher le drapeau : le toucher alors le met K.O. Pas de tir ami.
+- Moins de monstres qu'en duel, pas de pièces (sauf au Décapsuleur), le bloc POW se recharge toutes les 30 secondes. Les bases et les zones sont placées là où tous les héros de la partie peuvent monter avec les réglages en cours.
+
+### Les cinq nouveaux modes (version 5.0)
+
+Ils se choisissent dans l'écran de préparation (groupe « Nouveaux modes »), ont leurs propres bulles d'aide et leur ligne dans Records, et partagent **la règle d'étourdissement** et le **marteau frénétique** :
+
+- **Étourdir, puis K.O.** : un saut sur la tête d'un combattant non étourdi l'**étourdit** (environ 1,8 seconde, il lâche ce qu'il porte, ne peut plus bouger) et vous fait rebondir ; un second saut sur un combattant déjà étourdi le met **K.O.** Le toucher de côté ne suffit plus. Un monstre qui marche étourdit ; un monstre renversé que l'on envoie sur un adversaire l'étourdit d'abord, puis le met K.O. s'il l'est déjà.
+- **Roi de la zone** : comme la Défense de zone, mais avec la règle d'étourdissement et le marteau : 1 point par seconde seul dans la zone, qui change de place toutes les 20 secondes. Premier à **45**, ou meilleur score après 3 minutes.
+- **Drapeau voyageur** (« le drapeau change de place ») : **un seul** drapeau, doré, au centre au départ. Le rapporter à sa base rapporte 1 point ; il réapparaît ailleurs dans l'arène. Non pris, il change de place au bout de 25 secondes ; lâché au sol, au bout de 10. Premier à **4**, ou meilleur score après 4 minutes.
+- **Tenir la mallette** (clin d'œil à *Perfect Dark*, « Hold the Briefcase ») : le porteur de la mallette rapporte 1 point par seconde à son équipe ; l'étourdir la lui fait lâcher. Libre elle change de place après 15 secondes, à terre après 10. Premier à **50**, ou meilleur score après 3 minutes.
+- **Centre hacker** (clin d'œil à *Perfect Dark*, « Hacker Central » : la télécommande) : prenez la télécommande, portez-la jusqu'à la console au centre de l'arène et restez dessus **4 secondes** : 1 point. Quitter la console fait redescendre la jauge deux fois plus vite qu'elle ne monte ; être étourdi la remet à zéro et fait lâcher la télécommande. Après chaque piratage, console et télécommande changent de place. Premier à **3**, ou meilleur score après 4 minutes.
+- **Décapsuleur** (clin d'œil à *Perfect Dark*, « Pop a Cap », adapté) : un **monstre-capsule**, gros crabe à bouchon, arrive 4 secondes après le départ. Trois coups sous sa brique le rendent chaque fois plus rapide et plus furieux, puis il est renversé ; un coup de pied sur lui fait sauter son bouchon, une **grosse pièce qui vaut 5 points**, et il disparaît (il revient 12 secondes plus tard). Les monstres ordinaires laissent une pièce de 1 point. Seules les pièces rapportent des points, comme en duel. Premier à **15**, ou meilleur score après 3 minutes 30.
+- **L'IA** joue les cinq modes : elle va chercher l'objet, escorte le porteur ou chasse celui qui le tient, reste sur la console, vise la grosse pièce, retourne les monstres par en dessous et achève les adversaires étourdis d'un saut sur la tête.
 - L'**IA** suit la difficulté choisie (Facile, Normal, Difficile) ; à deux, elle se répartit les rôles.
-- En vue rapprochée, une flèche indique la zone ou les drapeaux hors de l'écran.
+- En vue rapprochée, une flèche indique la zone, les drapeaux, la mallette, la télécommande, la console ou le monstre-capsule hors de l'écran.
 
 Le code est dans `js/equipes.js` (règles, préparation, dessin) et `js/equipes_ia.js` (l'IA apprend au lancement les sauts possibles de chaque héros en rejouant la vraie physique du jeu).
 
 ## Records et sauvegarde
 
-Menu pause, entrée **Records** : victoires contre l'IA, meilleure série et victoire la plus rapide en duel (par difficulté), plus grand nombre de monstres renversés en une manche, victoires et défaites en Zone et au Drapeau, plus belle victoire dans chacun. « Nouveau record ! » s'affiche à la fin de la partie.
+Menu pause, entrée **Records** : victoires contre l'IA, meilleure série et victoire la plus rapide en duel (par difficulté), plus grand nombre de monstres renversés en une manche, victoires et défaites en Zone et au Drapeau, plus belle victoire dans chacun, et victoires et défaites dans chacun des cinq nouveaux modes. « Nouveau record ! » s'affiche à la fin de la partie.
 
 - Seules les parties **terminées** comptent ; une partie quittée n'enregistre rien. Le duel en ligne n'est pas compté.
 - La difficulté retenue est la plus basse utilisée pendant la partie. La victoire la plus rapide demande au moins 5 points à atteindre et 3 cœurs.
@@ -125,10 +138,11 @@ js/jeu-1.js ... jeu-6.js  le jeu en six morceaux chargés dans l'ordre (audio, d
 js/guide.js             bulles « Comment jouer » (textes et cibles de chaque écran)
 js/records.js           records et « Nouveau record ! »
 js/equipes_ia.js        IA des modes en équipe (déplacements entre plateformes, rôles)
-js/equipes.js           Défense de zone et Capture du drapeau
+js/equipes.js           les sept modes en équipe (règles, objets, console, monstre-capsule, dessin)
 css/tailwind.css        feuille Tailwind compilée (ne pas modifier à la main)
 outils/construire-css.sh  recompile css/tailwind.css après l'ajout de classes Tailwind (Node requis)
 outils/controle.mjs     contrôle de bout en bout sans son (Playwright, navigateur invisible : `node outils/controle.mjs [dossier_de_captures]`) : points sur la pièce seule, tuyaux, tortues, étoile, option de collision, deux manettes simulées, bouton pause et Start, duel en ligne (codage de l'état), rendu à tous les niveaux, parties complètes IA contre IA
+outils/controle_modes.mjs  contrôle de la version 5.0 sans son (`node outils/controle_modes.mjs [rapide] [dossier_de_captures]`) : marteau frénétique, règle d'étourdissement, règles de chacun des cinq nouveaux modes, aide à l'écran, deux manettes simulées, parties bots contre bots de chaque mode sur plusieurs graines (1 contre 1 et 2 contre 2)
 outils/verifier_acces.js  contrôle que toutes les plateformes de chaque arène sont atteignables par chaque héros (à lancer après tout changement d'arène ou de héros)
 manifest.webmanifest    métadonnées d'installation
 sw.js                   service worker (mode hors ligne)
@@ -146,7 +160,7 @@ Le dépôt est relié à Vercel : chaque `git push` sur `main` met le jeu en lig
 
 La version est affichée en bas du menu (pied de page) : elle permet de vérifier d'un coup d'œil que l'appareil joue bien la dernière mise en ligne.
 
-Après une modification de `index.html`, des scripts ou du CSS, incrémenter `VERSION` dans `sw.js` et le `?v=` des fichiers de `index.html` (version 4.5 du 14 décembre 2026) pour que les joueurs ayant installé l'application reçoivent la nouvelle version ; le service worker ignore la chaîne `?v=` pour trouver ses fichiers en cache.
+Après une modification de `index.html`, des scripts ou du CSS, incrémenter `VERSION` dans `sw.js` et le `?v=` des fichiers de `index.html` (version 5.0 du 14 décembre 2026) pour que les joueurs ayant installé l'application reçoivent la nouvelle version ; le service worker ignore la chaîne `?v=` pour trouver ses fichiers en cache.
 ## Pistes d'évolution
 
 - Niveaux plus longs que l'écran (la caméra et l'écran partagé sont prêts à les accueillir)

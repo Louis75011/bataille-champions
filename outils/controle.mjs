@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Controle de Bataille des Champions (version 4.5) dans un Chromium invisible et sans son (Playwright).
+ * Controle de Bataille des Champions (version 5.0) dans un Chromium invisible et sans son (Playwright).
  * Verifie : points uniquement sur la piece (sortie d'un tuyau du haut tire au hasard), tortue verte et rouge,
  * etoile angelique (invincibilite, duree, mort des monstres au toucher), option de collision (reglages et menu Pause),
  * deux manettes dans les menus et en partie, intro une seule fois, bouton pause non recouvert, duel en ligne (codage),
@@ -67,7 +67,7 @@ async function open(opts = {}) {
   await page.route(/fonts\.(googleapis|gstatic)\.com|unpkg\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await page.addInitScript(() => {
     try {
-      localStorage.setItem('salle_guide_bataille-champions', JSON.stringify({ main: 1, duel: 1, zone: 1, drapeau: 1 }));
+      localStorage.setItem('salle_guide_bataille-champions', JSON.stringify({ main: 1, duel: 1, zone: 1, drapeau: 1, roi: 1, voyageur: 1, mallette: 1, hacker: 1, decap: 1 }));
     } catch (e) { /* none */ }
   });
   if (opts.pads) await page.addInitScript(PAD_MOCK);
@@ -100,9 +100,9 @@ console.log('Chargement, version, intro');
   check(await second.page.evaluate(() => introActive === false), "un bouton de la seconde manette passe l'intro");
   await second.ctx.close();
   const text = await page.evaluate(() => document.getElementById('version').textContent);
-  check(/4\.5/.test(text), 'version affichee : ' + text);
+  check(/5\.0/.test(text), 'version affichee : ' + text);
   const srcs = await page.evaluate(() => Array.from(document.scripts).map((s) => s.getAttribute('src')).filter((s) => s && s.startsWith('js/')));
-  check(srcs.length >= 10 && srcs.every((s) => s.includes('?v=4.5')), 'tous les scripts portent ?v=4.5');
+  check(srcs.length >= 10 && srcs.every((s) => s.includes('?v=5.0')), 'tous les scripts portent ?v=5.0');
   await ctx.close();
 }
 

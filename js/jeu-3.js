@@ -30,6 +30,7 @@ let players = [];
 let enemies = [];
 let coins = [];
 let stars = []; // angelic stars wandering around (invincibility)
+let hammers = []; // frantic hammers wandering around (monster-crushing blows for a few seconds)
 let particles = [];
 let floatingTexts = [];
 let brickBumps = []; // Ondes de choc visuelles sur les briques
@@ -103,6 +104,7 @@ function createPlayer(id, heroIndex, startX, facing, skin = 0) {
         hearts: S.hearts,
         invulnTimer: 0,
         starTimer: 0, // frames of invincibility left (angelic star)
+        hammerTimer: 0, // frames of frantic hammer left
         stunTimer: 0,
         animFrame: 0,
         isAI: id === 2 && selectedMode === 'ai',
@@ -142,6 +144,7 @@ function startMatch() {
     enemies = [];
     coins = [];
     stars = [];
+    hammers = [];
     particles = [];
     floatingTexts = [];
     brickBumps = [];
@@ -197,7 +200,8 @@ function maxEnemiesNow() {
     return Math.max(1, Math.round(currentLevel.maxEnemies * S.monsterMax));
 }
 function spawnEnemy(forcedDir = null) {
-    if (enemies.length >= maxEnemiesNow()) return;
+    // The big monster of the Décapsuleur mode does not count among the ordinary ones
+    if (enemies.filter((e) => e.type !== 'roi').length >= maxEnemiesNow()) return;
     const dir = forcedDir !== null ? forcedDir : (Math.random() < 0.5 ? 1 : -1);
     const pipe = dir === 1 ? TOP_PIPES[0] : TOP_PIPES[1];
 
@@ -241,7 +245,43 @@ const RED_TURTLE_JUMP = -9.6;
 // Walking speed of a monster that gets back on its feet or comes out of a pipe
 function walkPace(e, normal, angry) {
     if (e.type === 'tortue') return e.red ? RED_TURTLE_SPEED : GREEN_TURTLE_SPEED;
+    if (e.type === 'roi') return KING_SPEEDS[Math.max(1, Math.min(3, e.hp)) - 1];
     return e.angry ? angry : normal;
+}
+
+/**
+ * The main monster of the Décapsuleur mode (a big armoured crab wearing a bottle cap): three blows from
+ * below, each one angrier than the last, then it flips; kicked, it pops its cap, a big coin worth KING_VALUE.
+ * Index = hearts left - 1 (the fewer, the faster).
+ */
+const KING_SPEEDS = [3.3, 2.5, 1.7];
+const KING_VALUE = 5;
+function spawnKing() {
+    if (enemies.some((e) => e.type === 'roi')) return;
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const pipe = dir === 1 ? TOP_PIPES[0] : TOP_PIPES[1];
+    enemies.push({
+        type: 'roi',
+        x: dir === 1 ? pipe.x + pipe.w - 12 : pipe.x - 44,
+        y: pipe.y - 10,
+        w: 56,
+        h: 48,
+        vx: dir * KING_SPEEDS[2],
+        vy: 0,
+        dir,
+        onGround: false,
+        state: 'walk',
+        stunTimer: 0,
+        hp: 3,
+        angry: false,
+        red: false,
+        value: KING_VALUE,
+        jumpTimer: 100,
+        kickedBy: null,
+        animTimer: 0
+    });
+    audio.pipe();
+    addFloatingText(W / 2 - 60, 100, 'LE MONSTRE-CAPSULE !', '#fb923c');
 }
 
 /**
@@ -250,18 +290,22 @@ function walkPace(e, normal, angry) {
  * Only the coin gives a point.
  */
 const COIN_CAP = 8;
-function spawnCoinFromPipe() {
-    if (teamMatch) return;
+function spawnCoinFromPipe(value = 1) {
+    // Team modes keep their own score, except the Décapsuleur mode where the coin is the only source of points
+    if (teamMatch && !teamMatch.coins) return;
     const pipe = TOP_PIPES[Math.random() < 0.5 ? 0 : 1];
     if (coins.length >= COIN_CAP) coins.shift();
+    const big = value > 1;
     coins.push({
         x: pipe.dir === 1 ? pipe.x + pipe.w - 10 : pipe.x - 10,
         y: pipe.y + 8,
-        w: 20,
-        h: 24,
+        w: big ? 34 : 20,
+        h: big ? 40 : 24,
         vx: pipe.dir * (1.5 + Math.random() * 1.5),
         vy: -(3 + Math.random() * 2),
-        life: Math.round(840 * S.coinLife),
+        value,
+        // A big coin stays longer: it is the prize of a hard fight
+        life: Math.round((big ? 1200 : 840) * S.coinLife),
         bob: Math.random() * Math.PI * 2
     });
     audio.pipe();
@@ -290,6 +334,49 @@ function spawnStar() {
     addParticles(pipe.dir === 1 ? pipe.x + pipe.w : pipe.x, pipe.y + 20, '#fef3c7', 14, 3);
     addFloatingText(W / 2 - 16, 100, 'ÉTOILE ANGÉLIQUE !', '#fde68a');
 }
+
+/**
+ * Frantic hammer: a rare object that comes out of a top pipe and hops around like the star.
+ * Picked up, it gives HAMMER_FRAMES (7 s) of repeated blows: every SWING_FRAMES the hero swings the hammer
+ * in front of him, and what the head of the hammer touches during the blow is crushed.
+ */
+const HAMMER_FRAMES = 420;
+const HAMMER_WANDER_FRAMES = 1080; // a hammer nobody takes fades after 18 seconds
+const SWING_FRAMES = 24;           // one blow every 0.4 s
+const SWING_STRIKE = [9, 17];      // frames of the cycle during which the head is down and hits
+const HAMMER_REACH = 58;           // how far in front of the hero the head hits
+function spawnHammer() {
+    const pipe = TOP_PIPES[Math.random() < 0.5 ? 0 : 1];
+    hammers.push({
+        x: pipe.dir === 1 ? pipe.x + pipe.w - 10 : pipe.x - 18,
+        y: pipe.y + 4,
+        w: 28,
+        h: 28,
+        vx: pipe.dir * 1.7,
+        vy: -4,
+        dir: pipe.dir,
+        life: HAMMER_WANDER_FRAMES
+    });
+    audio.pipe();
+    addParticles(pipe.dir === 1 ? pipe.x + pipe.w : pipe.x, pipe.y + 20, '#fb923c', 14, 3);
+    addFloatingText(W / 2 - 16, 100, 'MARTEAU FRÉNÉTIQUE !', '#fdba74');
+}
+// Where the hammer head hits during a blow (a box in front of the hero, a little behind too)
+function hammerBox(p) {
+    const front = HAMMER_REACH;
+    return {
+        x: p.facing >= 0 ? p.x + p.w - 8 : p.x - front + 8,
+        y: p.y - 16,
+        w: front,
+        h: p.h + 22
+    };
+}
+// Phase of the blow in progress, 0..SWING_FRAMES-1 (a pure function of the timer, so that an online guest can draw it)
+const hammerPhase = (p) => (HAMMER_FRAMES - p.hammerTimer) % SWING_FRAMES;
+const hammerStriking = (p) => {
+    const ph = hammerPhase(p);
+    return p.hammerTimer > 0 && ph >= SWING_STRIKE[0] && ph < SWING_STRIKE[1];
+};
 
 /**
  * Effets visuels : particules et textes flottants
@@ -389,7 +476,15 @@ function bumpEnemy(enemy, player) {
         return;
     }
 
-    if (enemy.type === 'crabe' && enemy.hp > 1 && !enemy.angry) {
+    if (enemy.type === 'roi' && enemy.hp > 1) {
+        // Each blow makes the main monster angrier and faster, the third one flips it
+        enemy.hp--;
+        enemy.angry = true;
+        enemy.vx = enemy.dir * walkPace(enemy, 0, 0);
+        audio.stun();
+        addParticles(enemy.x + enemy.w / 2, enemy.y, '#ef4444', 12, 4);
+        addFloatingText(enemy.x, enemy.y - 12, enemy.hp === 2 ? 'FURIEUX !' : 'ENRAGÉ !', '#f87171');
+    } else if (enemy.type === 'crabe' && enemy.hp > 1 && !enemy.angry) {
         enemy.hp = 1;
         enemy.angry = true;
         enemy.vx = enemy.dir * 3.3;
@@ -526,8 +621,12 @@ function computeAIInputs(ai) {
     // 1. Priorité : éviter un monstre glissant ou qui marche tout près (dès le niveau Normal, seulement s'il vient vers le bot)
     // Difficile : plus prudent, et sans crainte pendant l'invulnérabilité qui suit une blessure
     // With an angelic star the bot fears nothing
+    // With the frantic hammer it only avoids what comes from behind: the monsters in front get crushed
     const dodgeR = hard ? 115 : 85;
-    for (const e of ((hard && ai.invulnTimer > 30) || ai.starTimer > 0 ? [] : enemies)) {
+    const feared = ai.hammerTimer > 0
+        ? enemies.filter((e) => !(((e.x + e.w / 2) - aiCx) * ai.facing > 0 && Math.abs((e.x + e.w / 2) - aiCx) < 110))
+        : enemies;
+    for (const e of ((hard && ai.invulnTimer > 30) || ai.starTimer > 0 ? [] : feared)) {
         const dx = (e.x + e.w / 2) - aiCx;
         const dy = Math.abs(e.y - ai.y);
         // Un monstre lancé arrive vite (8 px par image) : le bot saute dès qu'il le voit venir
@@ -577,11 +676,11 @@ function computeAIInputs(ai) {
     let coin = null;
     let coinRoute = false;
     // Facile y va aussi, mais hésite (sa marche est celle du niveau Facile) et ignore l'étoile.
-    if (coins.length > 0 || (smart && stars.length > 0)) {
+    if (coins.length > 0 || (smart && (stars.length > 0 || hammers.length > 0))) {
         if (!ai.nav || ai.navHero !== ai.hero) { ai.nav = navFor(ai.hero); ai.navHero = ai.hero; ai.brain = newBrain(); }
         const here = ai.onGround ? surfaceUnder(ai, ai.nav.surfaces) : -1;
         let bestCost = Infinity;
-        for (const c of (smart ? coins.concat(stars) : coins)) {
+        for (const c of (smart ? coins.concat(stars, hammers) : coins)) {
             const rise = (ai.y + ai.h) - (c.y + c.h);
             const dxc = Math.abs(wrapDx(aiCx, c.x + c.w / 2));
             let cost = Infinity;
@@ -592,12 +691,13 @@ function computeAIInputs(ai) {
                 if (cs !== here && nextHop(ai.nav, here, cs) >= 0) { cost = dxc + 160; route = true; }
             } else if (rise >= 40 && rise < 100 && dxc < (hard ? 160 : 110)) cost = dxc;
             if (stars.includes(c)) cost -= 150;
+            else if (hammers.includes(c)) cost -= 110;
             if (cost < bestCost) { bestCost = cost; coin = c; coinRoute = route; }
         }
     }
-    // Invincible: hunt the nearest monster, each one beaten leaves a coin
+    // Invincible or armed with the hammer: hunt the nearest monster, each one beaten leaves a coin
     let hunted = null;
-    if (ai.starTimer > 0 && enemies.length > 0) {
+    if ((ai.starTimer > 0 || ai.hammerTimer > 0) && enemies.length > 0) {
         let bestD = Infinity;
         for (const e of enemies) {
             const d = Math.hypot(e.x - ai.x, e.y - ai.y);
@@ -834,6 +934,56 @@ function updatePlayers() {
     }
 }
 
+/**
+ * Frantic hammer: blows of every hero who carries one. Whatever the head of the hammer touches while it is down
+ * is crushed (a coin comes out of a pipe, as for any beaten monster). The main monster of the Décapsuleur mode
+ * only takes a blow from below per swing and is crushed once it is flipped. With the "collision between
+ * characters" option on, a blow also shoves the opponent it touches (no damage, whatever the mode).
+ */
+function updateHammerBlows() {
+    players.forEach((p) => {
+        if (!(p.hammerTimer > 0) || p.out > 0) return;
+        p.hammerTimer--;
+        if (p.dazeTimer > 0 || p.hammerTimer <= 0) return; // a dazed hero cannot swing
+        const ph = hammerPhase(p);
+        if (ph === SWING_STRIKE[0]) {
+            p.swingHit = [];
+            audio.hammer();
+            addParticles(p.x + p.w / 2 + p.facing * 40, p.y + p.h - 4, '#fdba74', 5, 2.5);
+        }
+        if (!hammerStriking(p)) return;
+        if (!p.swingHit) p.swingHit = [];
+        const box = hammerBox(p);
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            const e = enemies[i];
+            if (!checkAABB(box, e) || p.swingHit.includes(e)) continue;
+            if (e.type === 'roi' && e.state !== 'stunned') {
+                p.swingHit.push(e);
+                bumpEnemy(e, p);
+                screenShake = Math.max(screenShake, 6);
+                continue;
+            }
+            countFlip(p, e);
+            audio.kick();
+            screenShake = Math.max(screenShake, 5);
+            addParticles(e.x + e.w / 2, e.y + e.h / 2, '#fdba74', 16, 5);
+            addFloatingText(e.x, e.y - 12, e.type === 'roi' ? 'BOUCHON SAUTÉ !' : 'ÉCRASÉ !', '#fdba74');
+            spawnCoinFromPipe(e.value || 1);
+            enemies.splice(i, 1);
+        }
+        if (Math.round(S.collision) >= 1) {
+            players.forEach((q) => {
+                if (q === p || q.out > 0 || p.swingHit.includes(q) || (teamMatch && q.team === p.team)) return;
+                if (!checkAABB(box, q)) return;
+                p.swingHit.push(q);
+                q.vx = p.facing * 7;
+                q.vy = Math.min(q.vy, -3);
+                audio.bump();
+            });
+        }
+    });
+}
+
 // A kicked monster counts down from KICK_FRAMES while it slides
 const KICK_FRAMES = 160;
 const KICK_SAFE_FRAMES = 20;
@@ -933,7 +1083,7 @@ function updateEnemies() {
                     audio.kick();
                     // The beaten monster releases a coin: no point for the combo itself
                     addFloatingText(other.x, other.y - 12, 'COMBO !', '#fb923c');
-                    spawnCoinFromPipe();
+                    spawnCoinFromPipe(other.value || 1);
                     enemies.splice(j, 1);
                     if (j < i) i--;
                 }
@@ -951,7 +1101,7 @@ function updateEnemies() {
                     audio.kick();
                     addParticles(e.x + e.w / 2, e.y + e.h / 2, '#fde68a', 16, 5);
                     addFloatingText(e.x, e.y - 12, 'ÉLIMINÉ !', '#fde68a');
-                    spawnCoinFromPipe();
+                    spawnCoinFromPipe(e.value || 1);
                     enemies.splice(i, 1);
                     enemyRemoved = true;
                     break;
@@ -959,6 +1109,18 @@ function updateEnemies() {
                 if (e.state === 'stunned') {
                     // Le joueur donne un coup de pied dans l'ennemi étourdi !
                     const kickDir = (e.x + e.w / 2) >= (p.x + p.w / 2) ? 1 : -1;
+                    if (e.type === 'roi') {
+                        // The main monster is beaten for good: its cap pops off as a big coin
+                        countFlip(p, e);
+                        audio.kick();
+                        addParticles(e.x + e.w / 2, e.y + e.h / 2, '#fb923c', 26, 6);
+                        addParticles(e.x + e.w / 2, e.y + e.h / 2, '#fde047', 14, 5);
+                        addFloatingText(e.x - 20, e.y - 12, 'BOUCHON SAUTÉ !', '#fb923c');
+                        spawnCoinFromPipe(e.value || KING_VALUE);
+                        enemies.splice(i, 1);
+                        enemyRemoved = true;
+                        break;
+                    }
                     e.state = 'sliding';
                     e.vx = kickDir * 8.2;
                     e.vy = -2.5;
@@ -968,7 +1130,7 @@ function updateEnemies() {
                     addParticles(e.x + e.w / 2, e.y + e.h / 2, '#38bdf8', 12, 4);
                     // Beaten: a coin comes out of a top pipe, the point is on the coin
                     addFloatingText(e.x, e.y - 12, 'ÉJECTÉ !', '#38bdf8');
-                    spawnCoinFromPipe();
+                    spawnCoinFromPipe(e.value || 1);
                 } else if (e.state === 'sliding') {
                     // Un ennemi glissant blesse l'adversaire (mais pas celui qui vient de le lancer pendant 20 frames)
                     // In team modes a kicked monster never hurts the kicker's own team
@@ -1072,8 +1234,9 @@ function updateCoinsAndParticles() {
             if (p.out > 0) continue;
             if (checkAABB(p, c)) {
                 audio.coin();
-                addParticles(c.x + c.w / 2, c.y + c.h / 2, '#fde047', 10, 3.5);
-                awardPoint(p, '+1 PIÈCE !');
+                addParticles(c.x + c.w / 2, c.y + c.h / 2, '#fde047', c.value > 1 ? 24 : 10, 3.5);
+                if (teamMatch) teamCoinTaken(p, c.value || 1);
+                else awardPoint(p, '+1 PIÈCE !');
                 coins.splice(i, 1);
                 break;
             }
@@ -1097,6 +1260,29 @@ function updateCoinsAndParticles() {
                 addParticles(p.x + p.w / 2, p.y + p.h / 2, '#fde68a', 22, 5);
                 addFloatingText(p.x, p.y - 24, 'INVINCIBLE !', '#fde68a');
                 stars.splice(i, 1);
+                break;
+            }
+        }
+    }
+
+    for (let i = hammers.length - 1; i >= 0; i--) {
+        const h = hammers[i];
+        h.life--;
+        if (h.life <= 0) {
+            addParticles(h.x + h.w / 2, h.y + h.h / 2, '#fdba74', 10, 3);
+            hammers.splice(i, 1);
+            continue;
+        }
+        moveStar(h);
+        for (const p of players) {
+            if (p.out > 0) continue;
+            if (checkAABB(p, h)) {
+                p.hammerTimer = HAMMER_FRAMES;
+                p.swingHit = [];
+                audio.star();
+                addParticles(p.x + p.w / 2, p.y + p.h / 2, '#fdba74', 20, 5);
+                addFloatingText(p.x - 14, p.y - 24, 'MARTEAU !', '#fdba74');
+                hammers.splice(i, 1);
                 break;
             }
         }

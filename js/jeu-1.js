@@ -75,6 +75,13 @@ class RetroAudio {
             setTimeout(() => this.playTone(n, n, 0.2, 'sine', 0.1), idx * 70);
         });
     }
+    // Frantic hammer: a short, discreet thud at each blow
+    hammer() { this.playTone(190, 70, 0.09, 'triangle', 0.1); }
+    // Console being hacked / item taken: a small two-tone blip
+    blip() {
+        this.playTone(760, 760, 0.05, 'square', 0.07);
+        setTimeout(() => this.playTone(1010, 1010, 0.07, 'square', 0.07), 55);
+    }
     hurt() {
         this.playTone(300, 110, 0.25, 'sawtooth', 0.16);
         setTimeout(() => this.playTone(220, 80, 0.25, 'square', 0.14), 120);
@@ -89,7 +96,7 @@ class RetroAudio {
 
 const audio = new RetroAudio();
 // En duel en ligne, l'hôte transmet ses bruitages à l'invité
-['jump', 'bump', 'stun', 'kick', 'pow', 'coin', 'pipe', 'star', 'hurt', 'win'].forEach((name) => {
+['jump', 'bump', 'stun', 'kick', 'pow', 'coin', 'pipe', 'star', 'hammer', 'hurt', 'win'].forEach((name) => {
     const original = audio[name].bind(audio);
     audio[name] = (...args) => {
         original(...args);

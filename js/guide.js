@@ -96,11 +96,97 @@ function duelSteps() {
         },
         {
             title: 'Pour gagner',
-            text: `Premier à ${TARGET_SCORE} point${TARGET_SCORE > 1 ? 's' : ''}, ou privez l'adversaire de ses cœurs. Seule une pièce rapporte 1 point. Rare, l'étoile angélique rend invincible et élimine les monstres au toucher.`,
+            text: `Premier à ${TARGET_SCORE} point${TARGET_SCORE > 1 ? 's' : ''}, ou privez l'adversaire de ses cœurs. Seule une pièce rapporte 1 point. Rares : l'étoile angélique (invincible, monstres éliminés au toucher) et le marteau frénétique (7 s de coups qui écrasent les monstres).`,
             at: () => canvasBox(0, 0, W, 56)
         }
     ];
 }
+
+// The frantic hammer, as far as the bubbles go: pointed at when one lies around
+const hammerBubble = () => ({
+    title: 'Le marteau frénétique',
+    text: 'Rare, il sort d\'un tuyau du haut. Pris, il frappe tout seul devant vous pendant 7 secondes : les monstres touchés sont écrasés.',
+    at: () => {
+        const h = hammers[0];
+        return h ? arenaBox(h.x - 12, h.y - 12, h.w + 24, h.h + 24) : null;
+    }
+});
+
+// The five modes of version 5.0 (kind: neutral, case, hack, cap, and the zone with the stun rule)
+function newModeSteps(first, mode, foe, minutes) {
+    const stun = {
+        title: 'Étourdir, puis K.O.',
+        text: 'Un saut sur la tête étourdit l\'adversaire (il lâche ce qu\'il porte). Un second saut sur un étourdi le met K.O. Le toucher sans lui sauter dessus ne suffit pas.',
+        at: () => fighterBox(foe())
+    };
+    const kind = teamMatch.kind;
+    if (kind === 'zone') {
+        return [first, {
+            title: 'La zone du roi',
+            text: `Restez-y sans adversaire : 1 point par seconde, premier à ${mode.target}. Elle change de place toutes les ${teamMatch.zoneFrames / 60} secondes.`,
+            at: () => arenaBox(teamMatch.zone.x - teamMatch.zone.half, teamMatch.zone.y - ZONE_HEIGHT - 18, teamMatch.zone.half * 2, ZONE_HEIGHT + 20)
+        }, stun, hammerBubble()];
+    }
+    const itemBox = () => {
+        const it = teamMatch.item;
+        return it ? arenaBox(it.x - 24, it.y - 60, 48, 64) : null;
+    };
+    if (kind === 'neutral') {
+        return [first, {
+            title: 'Le drapeau voyageur',
+            text: `Un seul drapeau. Prenez-le et rapportez-le à votre base : 1 point, premier à ${mode.target}. Il change de place s'il traîne.`,
+            at: itemBox
+        }, {
+            title: 'Votre base',
+            text: 'Rapportez le drapeau ici. Après chaque point, il réapparaît ailleurs dans l\'arène.',
+            at: () => {
+                const b = teamMatch.bases[me0().team];
+                return arenaBox(b.x - 36, b.y - 48, 72, 68);
+            }
+        }, stun, hammerBubble()];
+    }
+    if (kind === 'case') {
+        return [first, {
+            title: 'La mallette',
+            text: `Son porteur rapporte 1 point par seconde à son équipe, premier à ${mode.target}. Elle change de place si personne ne la porte.`,
+            at: itemBox
+        }, {
+            title: 'Prenez-la lui',
+            text: 'Étourdissez le porteur d\'un saut sur la tête : il lâche la mallette, elle est à qui la touche.',
+            at: () => {
+                const it = teamMatch.item;
+                return it && it.carrier ? fighterBox(it.carrier) : fighterBox(foe());
+            }
+        }, stun, hammerBubble()];
+    }
+    if (kind === 'hack') {
+        return [first, {
+            title: 'La télécommande',
+            text: 'Prenez-la, elle change de place après chaque piratage.',
+            at: itemBox
+        }, {
+            title: 'La console',
+            text: `Portez la télécommande jusqu'ici et restez dessus 4 secondes : 1 point, premier à ${mode.target}. Quitter la console fait redescendre la jauge.`,
+            at: () => {
+                const c = teamMatch.console;
+                return arenaBox(c.x - c.half, c.y - 80, c.half * 2, 84);
+            }
+        }, stun, hammerBubble()];
+    }
+    return [first, {
+        title: 'Le monstre-capsule',
+        text: 'Le gros monstre. Trois coups sous sa brique le retournent, chacun le rend plus furieux. Puis un coup de pied : son bouchon saute.',
+        at: () => {
+            const k = enemies.find((e) => e.type === 'roi');
+            return k ? arenaBox(k.x - 14, k.y - 28, k.w + 28, k.h + 34) : canvasBox(W / 2 - 160, 58, 320, 20);
+        }
+    }, {
+        title: 'Seules les pièces comptent',
+        text: `Son bouchon vaut 5 points, les autres monstres 1. Les pièces sortent d'un tuyau du haut : prenez-les avant l'adversaire. Premier à ${mode.target}, ou le meilleur score après ${minutes} minutes.`,
+        at: () => canvasBox(0, 0, W, 56)
+    }, stun, hammerBubble()];
+}
+const me0 = () => players.find((p) => !p.isAI && p.ctrl === 'j1') || players.find((p) => !p.isAI) || players[0];
 
 function teamSteps() {
     const mode = TEAM_MODES[teamMatch.mode];
@@ -115,6 +201,7 @@ function teamSteps() {
         at: () => fighterBox(me)
     };
     const minutes = mode.seconds / 60;
+    if (!CLASSIC_MODES.includes(teamMatch.mode)) return newModeSteps(first, mode, foe, minutes);
     if (teamMatch.mode === 'zone') {
         return [first, {
             title: 'La zone',
@@ -174,7 +261,7 @@ function overviewSteps() {
         },
         {
             title: 'Et en équipe',
-            text: 'La zone à tenir ou le drapeau à voler. L\'aide à l\'écran reviendra à votre prochaine partie.',
+            text: 'Sept modes : la zone, le drapeau, et cinq nouveaux (Roi de la zone, Drapeau voyageur, Mallette, Centre hacker, Décapsuleur). L\'aide à l\'écran reviendra à votre prochaine partie.',
             // Below the fold on a phone held sideways: bring it clear of the sticky start button
             at: () => {
                 const el = document.getElementById('team-entry');
@@ -187,7 +274,7 @@ function overviewSteps() {
 
 function teamSetupSteps() {
     return [
-        { title: 'Le mode', text: 'Zone à tenir ou drapeau à voler. Choisissez ensuite 1 contre 1 ou 2 contre 2.', at: '#eq-modes' },
+        { title: 'Le mode', text: 'Sept modes en deux groupes : les classiques, puis les nouveaux où le saut sur la tête étourdit. Choisissez ensuite 1 contre 1 ou 2 contre 2.', at: '#eq-modes' },
         { title: 'Les places', text: 'Chaque place va au Joueur 1, au Joueur 2 ou à l\'IA. ◀ et ▶ changent de héros.', at: '#eq-teams .eq-team' },
         { title: 'En piste', text: 'Appuyez sur JOUER ! Le match se joue sur cet appareil, pas en ligne.', at: '#btn-teams-start' }
     ];
@@ -205,7 +292,7 @@ function guideSteps() {
 function guideFirstMatch() {
     if (onlineRole || !players.some((p) => !p.isAI)) return;
     window.scrollTo(0, 0);
-    const key = teamMatch ? (teamMatch.mode === 'zone' ? 'zone' : 'drapeau') : 'duel';
+    const key = teamMatch ? ({ zone: 'zone', flag: 'drapeau' }[teamMatch.mode] || teamMatch.mode) : 'duel';
     Salle.firstGuide(key, matchSteps());
 }
 

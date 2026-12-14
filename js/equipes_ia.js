@@ -180,11 +180,13 @@ function findHop(p, from, to) {
     }
     return best;
 }
-// A jump that lands on the opponent's head, or hits the bricks right under him
-function findAttack(p, foe, from) {
-    const box = { x: foe.x, y: foe.y, w: foe.w, h: foe.h };
+// A jump that lands on the opponent's head, or hits the bricks right under him.
+// With stomp = false only the bricks count (a monster must be hit from below: landing on it hurts).
+// `lead`: frames to look ahead for a walking target (a monster keeps moving while the jump goes up)
+function findAttack(p, foe, from, stomp = true, lead = 0) {
+    const box = { x: foe.x + (foe.vx || 0) * lead, y: foe.y, w: foe.w, h: foe.h };
     const hit = (b, moved, prevBottom) =>
-        (b.vy > 0 && prevBottom <= box.y + 14 && checkAABB(b, box)) ||
+        (stomp && b.vy > 0 && prevBottom <= box.y + 14 && checkAABB(b, box)) ||
         moved.bumps.some((plat) => Math.abs(box.y + box.h - plat.y) < 2 && Math.abs(b.x - box.x) <= p.hero.bumpRadius);
     for (const script of NAV_SCRIPTS) {
         if (!script.jump) continue;
@@ -267,8 +269,85 @@ const spread = (a, b) => {
 };
 const fighterPoint = (p) => ({ x: p.x + p.w / 2, y: feetOf(p) });
 // Goal on a point {x: centre, y: feet}
-const goalAt = (p, point, enemy = null) => ({ surface: surfaceBelow(p.nav.surfaces, point.x, point.y, p.nav.reach), x: point.x, enemy });
+const goalAt = (p, point, enemy = null, allowed = p.nav.reach) => ({ surface: surfaceBelow(p.nav.surfaces, point.x, point.y, allowed), x: point.x, enemy });
 const goalHunt = (p, foe) => goalAt(p, fighterPoint(foe), foe);
+
+// Briefcase fleeing: the spot that keeps the most distance from the opponents without being too far away
+function runAway(p, foes) {
+    let best = null;
+    let bestScore = -Infinity;
+    teamMatch.spots.forEach((z) => {
+        const dFoe = foes.length ? Math.min(...foes.map((f) => spread(fighterPoint(f), z))) : 500;
+        const score = dFoe - spread(fighterPoint(p), z) * 0.35;
+        if (score > bestScore) { bestScore = score; best = z; }
+    });
+    return goalAt(p, best ? { x: best.x, y: best.y } : fighterPoint(p));
+}
+
+/* Neutral item modes (Drapeau voyageur, Tenir la mallette, Centre hacker): one fighter fetches the item, the
+   other one escorts the carrier or goes after the opponent who holds it. */
+function goalItem(p, mates, foes, me, nearestTo) {
+    const tm = teamMatch;
+    const it = tm.item;
+    const mate = mates.find((q) => q !== p);
+    const carrier = it.state === 'carried' ? it.carrier : null;
+    const home = tm.bases[p.team];
+    if (carrier === p) {
+        if (tm.kind === 'neutral') return goalAt(p, home);
+        if (tm.kind === 'case') return runAway(p, foes);
+        return goalAt(p, { x: tm.console.x, y: tm.console.y });
+    }
+    if (carrier) {
+        if (carrier.team !== p.team) {
+            // An opponent holds it: hunt him, except the second of a pair who waits at the place where it counts
+            if (mate && mate.isAI && mates.indexOf(p) === 1 && tm.kind !== 'case') {
+                return goalAt(p, tm.kind === 'hack' ? { x: tm.console.x, y: tm.console.y } : home, carrier);
+            }
+            return goalHunt(p, carrier);
+        }
+        // A teammate holds it: clear the way, or stay at the console
+        const near = nearestTo(fighterPoint(carrier));
+        if (near && spread(fighterPoint(near), fighterPoint(carrier)) < 320) return goalHunt(p, near);
+        if (tm.kind === 'hack') return goalAt(p, { x: tm.console.x + (mates.indexOf(p) ? 30 : -30), y: tm.console.y });
+        return goalAt(p, fighterPoint(carrier));
+    }
+    // Nobody holds it: the closer of the pair goes for it, the other one hunts an opponent
+    const here = spread(me, it);
+    const closer = !mate || mate.out > 0 || !mate.isAI || here <= spread(fighterPoint(mate), it);
+    if (closer) return goalAt(p, { x: it.x, y: it.y });
+    const near = nearestTo(me);
+    return near ? goalHunt(p, near) : goalAt(p, { x: it.x, y: it.y });
+}
+
+/* Décapsuleur: coins first (the big one most of all), then a flipped monster to kick, then a monster standing on
+   a brick to flip from below, and the opponents when there is nothing else to do. */
+function goalCap(p, mates, foes, me, nearestTo) {
+    const pointOf = (o) => ({ x: o.x + o.w / 2, y: o.y + o.h });
+    const closest = (list, bonus = () => 0) => list.slice()
+        .sort((a, c) => spread(me, pointOf(a)) - bonus(a) - (spread(me, pointOf(c)) - bonus(c)))[0] || null;
+    // A coin or a monster on a brick this hero knows no way to (some bricks are out of reach for some heroes)
+    // is left alone: waiting under it would lose the match
+    const everywhere = navAll(p.nav);
+    const here = surfaceUnder(p, p.nav.surfaces);
+    const reachable = (o, dy = 0) => {
+        const point = pointOf(o);
+        const target = surfaceBelow(p.nav.surfaces, point.x, point.y + dy - 2, everywhere);
+        return here < 0 || target === here || nextHop(p.nav, here, target) >= 0;
+    };
+    const coin = closest(coins.filter((c) => reachable(c)), (c) => (c.value > 1 ? 260 : 0));
+    if (coin) return goalAt(p, pointOf(coin), null, everywhere);
+    const flipped = closest(enemies.filter((e) => e.state === 'stunned' && reachable(e)), (e) => (e.type === 'roi' ? 200 : 0));
+    if (flipped) return { ...goalAt(p, pointOf(flipped), null, everywhere), mon: flipped };
+    // A monster standing on a brick: wait under it (the floor monsters cannot be flipped from below)
+    const standing = enemies.filter((e) => e.state === 'walk' && e.onGround && e.y + e.h < FLOOR_Y - 4 && reachable(e, 30));
+    const target = closest(standing, (e) => (e.type === 'roi' ? 150 : 0));
+    if (target) {
+        const g = goalAt(p, { x: target.x + target.w / 2 + (target.vx || 0) * 10, y: target.y + target.h + 30 }, null, everywhere);
+        return { ...g, mon: target };
+    }
+    const near = nearestTo(me);
+    return near ? goalHunt(p, near) : goalAt(p, { x: W / 2, y: FLOOR_Y });
+}
 
 function chooseGoal(p) {
     const tm = teamMatch;
@@ -282,7 +361,22 @@ function chooseGoal(p) {
         b.wanderIn = 4 + Math.floor(Math.random() * 6);
     }
 
-    if (tm.mode === 'zone') {
+    // Frantic hammer: go and get it when it is near, and use it on the monsters while it lasts
+    const holdsItem = tm.item && tm.item.carrier === p;
+    if (tm.hammer && !holdsItem) {
+        const at = (o) => ({ x: o.x + o.w / 2, y: o.y + o.h });
+        if (p.hammerTimer > 0) {
+            const prey = enemies.slice().sort((a, c) => spread(me, at(a)) - spread(me, at(c)))[0];
+            if (prey && spread(me, at(prey)) < 420) return goalAt(p, at(prey));
+        } else if (hammers.length) {
+            const h = hammers.slice().sort((a, c) => spread(me, at(a)) - spread(me, at(c)))[0];
+            if (spread(me, at(h)) < 320) return goalAt(p, at(h));
+        }
+    }
+    if (tm.kind === 'neutral' || tm.kind === 'case' || tm.kind === 'hack') return goalItem(p, mates, foes, me, nearestTo);
+    if (tm.kind === 'cap') return goalCap(p, mates, foes, me, nearestTo);
+
+    if (tm.kind === 'zone') {
         const z = tm.zone;
         const second = mates.indexOf(p) === 1;
         const spot = { x: z.x + (mates.length > 1 ? (second ? 34 : -34) : 0) + b.wander * 0.6, y: z.y };
@@ -350,7 +444,8 @@ function teamAI(p) {
 
     if (!b.goal || --b.think <= 0 || (b.goal.enemy && b.goal.enemy.out > 0)) {
         b.goal = chooseGoal(p);
-        b.think = skill.think;
+        // A monster to flip from below keeps walking: look again sooner
+        b.think = b.goal.mon ? Math.min(skill.think, 14) : skill.think;
     }
     const goal = b.goal;
     if (!p.onGround) {
@@ -369,7 +464,7 @@ function teamAI(p) {
     }
 
     // Just after taking the flag, the weaker levels take a moment before turning back
-    const carrying = teamMatch.mode === 'flag' && teamMatch.flags[1 - p.team].carrier === p;
+    const carrying = teamMatch.kind === 'flag' && teamMatch.flags[1 - p.team].carrier === p;
     if (carrying && !b.carrying) { b.pauseLeft = Math.max(b.pauseLeft, skill.grab); b.goal = null; }
     b.carrying = carrying;
     if (b.pauseLeft > 0) { b.pauseLeft--; return noInput(); }
@@ -380,13 +475,37 @@ function teamAI(p) {
         }
     }
 
+    // Hacker mode: the carrier standing on the console does not move, whatever happens around
+    const hacking = teamMatch.kind === 'hack' && teamMatch.item.carrier === p && onConsole(p);
+
+    // Décapsuleur: a monster standing on a brick is flipped from below (never by landing on it)
+    if (goal.mon && enemies.includes(goal.mon) && goal.mon.state === 'walk' && here === goal.surface &&
+        Math.abs(gapTo(p, goal.mon.x + goal.mon.w / 2, here)) < 40 && b.attackCd === 0) {
+        b.attackCd = 12;
+        const script = findAttack(p, goal.mon, here, false, 14);
+        if (script) return startScript(p, script, here);
+    }
+
     // Attack the targeted opponent, or any one passing close by
     const me = fighterPoint(p);
     let foe = goal.enemy && !(goal.enemy.out > 0) ? goal.enemy : null;
     if (!foe) foe = players.find((q) => q.team !== p.team && !(q.out > 0) && spread(fighterPoint(q), me) < skill.reach) || null;
+    if (hacking) foe = null;
     if (foe && foe.invulnTimer <= 0 && spread(fighterPoint(foe), me) < skill.reach) {
-        // A dazed opponent only needs to be touched
-        if (foe.dazeTimer > 0 && Math.abs(feetOf(foe) - feetOf(p)) < 20) return dirInput(foe.x < p.x ? -1 : 1);
+        if (foe.dazeTimer > 0) {
+            if (!teamMatch.stun) {
+                // Classic modes: a dazed opponent only needs to be touched
+                if (Math.abs(feetOf(foe) - feetOf(p)) < 20) return dirInput(foe.x < p.x ? -1 : 1);
+            } else {
+                // Stun modes: only a jump on his head finishes him
+                if (b.attackCd === 0) {
+                    b.attackCd = 6;
+                    const script = findAttack(p, foe, here);
+                    if (script) return startScript(p, script, here);
+                }
+                return dirInput(foe.x + foe.w / 2 < p.x + p.w / 2 ? -1 : 1);
+            }
+        }
         if (b.attackCd === 0) {
             b.attackCd = skill.attackCd;
             if (Math.random() < skill.attackP) {
@@ -398,8 +517,10 @@ function teamAI(p) {
 
     // Hop over a monster coming close
     if (skill.dodge) {
+        // Armed with the hammer, the monsters in front are not dodged: they are crushed
         const monster = enemies.find((e) => e.state !== 'stunned' && Math.abs(e.y + e.h - feetOf(p)) < 18 &&
-            Math.abs(e.x + e.w / 2 - me.x) < 60 && (me.x - (e.x + e.w / 2)) * (e.vx || e.dir) > 0);
+            Math.abs(e.x + e.w / 2 - me.x) < 60 && (me.x - (e.x + e.w / 2)) * (e.vx || e.dir) > 0 &&
+            !(p.hammerTimer > 0 && (e.x + e.w / 2 - me.x) * p.facing > 0));
         if (monster) {
             const d = monster.x + monster.w / 2 < me.x ? -1 : 1;
             return startScript(p, { jump: true, d1: d, t: 0, d2: d }, here);

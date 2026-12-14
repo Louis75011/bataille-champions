@@ -1,7 +1,16 @@
 /**
  * ============================================================================
- * TEAM MODES: "Défense de zone" and "Capture du drapeau", 1v1 or 2v2, local only
- * Rules, setup screen and drawing. Movement and monsters are those of the duel.
+ * TEAM MODES, 1v1 or 2v2, local only. Rules, setup screen and drawing.
+ * Movement and monsters are those of the duel.
+ *
+ * Two classic modes, unchanged since 4.x (a jump on a head knocks out at once):
+ *   zone (Défense de zone), flag (Capture du drapeau).
+ * Five modes added in 5.0, which share the "stun" rule (a jump on a head only stuns; a fighter who is already
+ * stunned and gets another jump is knocked out) and the frantic hammer:
+ *   roi (Roi de la zone), voyageur (Drapeau voyageur), mallette (Tenir la mallette),
+ *   hacker (Centre hacker), decap (Décapsuleur).
+ * Each mode has a `kind` that selects its rules: zone, flag, neutral (one flag that changes place), case
+ * (the briefcase), hack (remote + console), cap (the main monster and its big coin).
  * ============================================================================
  */
 const TEAM_KEY = 'bataille-champions-equipes-v1';
@@ -9,25 +18,61 @@ const TEAM_INFO = [
     { name: 'Azur', color: '#38bdf8', dark: '#0c4a6e', skin: 5 },
     { name: 'Rubis', color: '#fb7185', dark: '#881337', skin: 3 }
 ];
-const TEAM_MODES = {
-    zone: {
-        name: 'Défense de zone', target: 40, seconds: 180,
-        desc: 'Soyez seuls dans la zone : 1 point par seconde. À deux équipes dedans, personne ne marque. La zone se déplace. Premier à 40, ou le meilleur score après 3 minutes.'
-    },
-    flag: {
-        name: 'Capture du drapeau', target: 3, seconds: 240,
-        desc: 'Rapportez le drapeau adverse à votre base pendant que le vôtre y est. Un porteur touché le lâche. Premier à 3, ou le meilleur score après 4 minutes.'
-    }
-};
 const OVERTIME_SECONDS = 60;
 const RESPAWN_FRAMES = 120;
 const SPAWN_SHIELD = 90;
 const DAZE_FRAMES = 65;
+const STUN_FRAMES = 110;      // stun of the new modes: long enough for a second jump on the head
 const DAZE_SHIELD = 60;
 const ZONE_FRAMES = 25 * 60;
 const ZONE_HEIGHT = 90;
 const FLAG_RETURN_FRAMES = 6 * 60;
 const POW_RECHARGE_FRAMES = 30 * 60;
+const ITEM_DROP_FRAMES = 10 * 60;   // an item dropped on the ground changes place after 10 s
+const HACK_FRAMES = 4 * 60;         // time to stay on the console to hack it
+const HACK_HALF = 52;               // half width of the console area
+const KING_FIRST_FRAMES = 4 * 60;   // the main monster comes out 4 s after the start...
+const KING_RESPAWN_FRAMES = 12 * 60; // ...and 12 s after it has been beaten
+
+const TEAM_MODES = {
+    zone: {
+        name: 'Défense de zone', icon: '🎯', kind: 'zone', stun: false, target: 40, seconds: 180, zoneFrames: ZONE_FRAMES,
+        short: 'Tenez la zone, un point par seconde',
+        desc: 'Soyez seuls dans la zone : 1 point par seconde. À deux équipes dedans, personne ne marque. La zone se déplace. Premier à 40, ou le meilleur score après 3 minutes.'
+    },
+    flag: {
+        name: 'Capture du drapeau', icon: '🚩', kind: 'flag', stun: false, target: 3, seconds: 240,
+        short: 'Volez leur drapeau, gardez le vôtre',
+        desc: 'Rapportez le drapeau adverse à votre base pendant que le vôtre y est. Un porteur touché le lâche. Premier à 3, ou le meilleur score après 4 minutes.'
+    },
+    roi: {
+        name: 'Roi de la zone', icon: '👑', kind: 'zone', stun: true, hammer: true, target: 45, seconds: 180, zoneFrames: 20 * 60,
+        short: 'La zone change de place, le saut étourdit',
+        desc: 'Restez seuls dans la zone : 1 point par seconde ; à deux équipes dedans, personne ne marque. Elle change de place toutes les 20 secondes. Un saut sur la tête étourdit ; sur un adversaire déjà étourdi, il le met K.O. Premier à 45, ou le meilleur score après 3 minutes.'
+    },
+    voyageur: {
+        name: 'Drapeau voyageur', icon: '🏴', kind: 'neutral', stun: true, hammer: true, target: 4, seconds: 240, itemFrames: 25 * 60,
+        short: 'Un seul drapeau qui change de place',
+        desc: 'Un seul drapeau, au centre. Prenez-le et rapportez-le à votre base : 1 point, et il réapparaît ailleurs. Il change aussi de place s\'il traîne 25 secondes (10 s à terre). Un saut sur la tête étourdit et fait lâcher le drapeau ; un second saut met K.O. Premier à 4, ou le meilleur score après 4 minutes.'
+    },
+    mallette: {
+        name: 'Tenir la mallette', icon: '💼', kind: 'case', stun: true, hammer: true, target: 50, seconds: 180, itemFrames: 15 * 60,
+        short: 'Le porteur marque, prenez-la lui',
+        desc: 'Une seule mallette. Son porteur rapporte 1 point par seconde à son équipe : étourdissez-le d\'un saut sur la tête pour la lui faire lâcher, puis prenez-la. Elle change de place si elle reste 15 secondes (10 s à terre) sans porteur. Premier à 50, ou le meilleur score après 3 minutes.'
+    },
+    hacker: {
+        name: 'Centre hacker', icon: '📡', kind: 'hack', stun: true, hammer: true, target: 3, seconds: 240, itemFrames: 25 * 60,
+        short: 'Télécommande, console, piratage de 4 s',
+        desc: 'Prenez la télécommande, portez-la jusqu\'à la console centrale et restez dessus 4 secondes pour la pirater : 1 point. Vous êtes à découvert pendant ce temps : un saut sur la tête vous étourdit et vous fait lâcher la télécommande. Console et télécommande changent de place après chaque piratage. Premier à 3, ou le meilleur score après 4 minutes.'
+    },
+    decap: {
+        name: 'Décapsuleur', icon: '🍾', kind: 'cap', stun: true, hammer: true, coins: true, target: 15, seconds: 210,
+        short: 'Le monstre-capsule vaut un bouchon de 5',
+        desc: 'Un gros monstre-capsule sort d\'un tuyau : trois coups sous sa brique le retournent, un coup de pied fait sauter son bouchon, une grosse pièce de 5 points. Les autres monstres laissent une pièce de 1 point. Seules les pièces rapportent. Un saut sur la tête étourdit ; sur un étourdi, il met K.O. Premier à 15, ou le meilleur score après 3 minutes 30.'
+    }
+};
+const CLASSIC_MODES = ['zone', 'flag'];
+const kindOf = () => teamMatch.kind;
 
 /* ----- Setup, remembered in the browser ----- */
 function loadTeamSetup() {
@@ -86,8 +131,33 @@ function renderTeamSetup() {
         el.textContent = '';
         items.forEach((item) => el.appendChild(item));
     };
-    fill('eq-modes', Object.entries(TEAM_MODES).map(([id, m]) => chip('mode-' + id, m.name, teamSetup.mode === id, () => { teamSetup.mode = id; })));
-    document.getElementById('eq-mode-desc').textContent = TEAM_MODES[teamSetup.mode].desc;
+    // Modes as cards (icon, name, one line), in two groups: the classics, then the modes where a jump on the head stuns
+    const modes = document.getElementById('eq-modes');
+    modes.textContent = '';
+    [['Modes classiques : le saut sur la tête met K.O.', (id) => CLASSIC_MODES.includes(id)],
+        ['Nouveaux modes : le saut sur la tête étourdit, le marteau frénétique rôde', (id) => !CLASSIC_MODES.includes(id)]].forEach(([title, test]) => {
+        const label = document.createElement('div');
+        label.className = 'eq-group';
+        label.textContent = title;
+        const grid = document.createElement('div');
+        grid.className = 'eq-modegrid';
+        Object.entries(TEAM_MODES).filter(([id]) => test(id)).forEach(([id, m]) => {
+            const card = chip('mode-' + id, '', teamSetup.mode === id, () => { teamSetup.mode = id; });
+            card.classList.add('eq-mode');
+            const icon = document.createElement('span');
+            icon.className = 'eq-mode-icon';
+            icon.textContent = m.icon;
+            const name = document.createElement('b');
+            name.textContent = m.name;
+            const sub = document.createElement('small');
+            sub.textContent = m.short;
+            card.append(icon, name, sub);
+            grid.appendChild(card);
+        });
+        modes.append(label, grid);
+    });
+    const current = TEAM_MODES[teamSetup.mode];
+    document.getElementById('eq-mode-desc').textContent = current.desc;
     fill('eq-formats', [1, 2].map((n) => chip('format-' + n, `${n} contre ${n}`, teamSetup.format === n, () => { teamSetup.format = n; })));
     const arenas = [...LEVELS.map((l, i) => [i, l.name.replace(/^\d+\.\s*/, '')]), [-1, '🎲 Au hasard']];
     fill('eq-levels', arenas.map(([i, name]) => chip('level-' + i, name, teamSetup.level === i, () => { teamSetup.level = i; })));
@@ -137,7 +207,9 @@ function renderTeamSetup() {
     })));
     document.getElementById('eq-controls').textContent =
         'J1 : Q D, Z ou Espace, manette 1 ou boutons tactiles. J2 : flèches et Entrée, ou manette 2 (pas de tactile). ' +
-        'Attaquer : sautez sur la tête (K.O.), ou frappez sous la brique pour étourdir puis touchez. ' +
+        (current.stun
+            ? 'Attaquer : sautez sur la tête pour étourdir ; sur un adversaire déjà étourdi, un second saut le met K.O. (toucher un étourdi ne suffit plus). '
+            : 'Attaquer : sautez sur la tête (K.O.), ou frappez sous la brique pour étourdir puis touchez. ') +
         'Égalité au temps : une minute de plus, le prochain point gagne, sinon match nul.';
 
     if (focused && keyboardFocus) {
@@ -169,6 +241,24 @@ function renderTeamEntry() {
         : '1 contre 1 ou 2 contre 2, avec ou sans IA, sur cet appareil uniquement (pas en ligne).';
 }
 function initTeamUI() {
+    // The mode buttons of the title screen come from TEAM_MODES (the classics first)
+    const grid = document.querySelector('#team-entry .te-grid');
+    grid.textContent = '';
+    Object.entries(TEAM_MODES).forEach(([id, m]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.teamMode = id;
+        if (!CLASSIC_MODES.includes(id)) b.classList.add('te-new');
+        const text = document.createElement('span');
+        text.textContent = m.name;
+        const sub = document.createElement('small');
+        sub.textContent = m.short;
+        text.appendChild(sub);
+        const icon = document.createElement('span');
+        icon.textContent = m.icon;
+        b.append(text, icon);
+        grid.appendChild(b);
+    });
     document.querySelectorAll('[data-team-mode]').forEach((b) => {
         b.onclick = () => { audio.coin(); openTeamSetup(b.dataset.teamMode); };
     });
@@ -252,6 +342,7 @@ function startTeamMatch() {
     enemies = [];
     coins = [];
     stars = [];
+    hammers = [];
     particles = [];
     floatingTexts = [];
     brickBumps = [];
@@ -266,13 +357,20 @@ function startTeamMatch() {
     const spots = zoneSpots(surfaces, common, bases);
     const centre = spots.slice().sort((a, b) => Math.abs(a.x - W / 2) - Math.abs(b.x - W / 2) || a.y - b.y)[0];
     resetRecordRound();
+    const def = TEAM_MODES[cfg.mode];
     teamMatch = {
-        mode: cfg.mode, format: cfg.format, surfaces, common, bases, spots,
-        zone: centre, zoneTimer: ZONE_FRAMES, held: [0, 0], owner: -1, contested: false,
+        mode: cfg.mode, kind: def.kind, stun: !!def.stun, hammer: !!def.hammer, coins: !!def.coins,
+        format: cfg.format, surfaces, common, bases, spots,
+        zone: centre, zoneTimer: def.zoneFrames || ZONE_FRAMES, zoneFrames: def.zoneFrames || ZONE_FRAMES,
+        held: [0, 0], owner: -1, contested: false,
         flags: bases.map((b) => ({ state: 'home', x: b.x, y: b.y, carrier: null, timer: 0 })),
-        score: [0, 0], timeLeft: TEAM_MODES[cfg.mode].seconds * 60, overtime: false,
+        // The one item of the neutral modes (flag, briefcase, remote control) and the console of the hacker mode
+        item: null, console: null, hack: 0, hackBy: -1, caseTick: 0, itemFrames: def.itemFrames || 0,
+        kingTimer: KING_FIRST_FRAMES,
+        score: [0, 0], timeLeft: def.seconds * 60, overtime: false,
         maxEnemies: cfg.format === 2 ? 3 : 2, powWait: POW_RECHARGE_FRAMES, message: '', messageColor: '#fde047', messageTimer: 0
     };
+    initItems();
     players = slots.map((i, k) => {
         const slot = cfg.slots[i];
         const p = createPlayer(i + 1, slot.hero, 0, 1, TEAM_INFO[i % 2].skin);
@@ -296,7 +394,7 @@ function startTeamMatch() {
     document.getElementById('btn-menu-return').classList.remove('hidden');
     document.getElementById('hud-p2-keys').style.display = players.some((p) => p.ctrl === 'j2') ? 'block' : 'none';
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    teamSay(cfg.mode === 'zone' ? 'Tenez la zone !' : 'Prenez le drapeau adverse !');
+    teamSay(START_MESSAGES[def.kind]);
     window.scrollTo(0, 0);
 
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
@@ -332,9 +430,30 @@ function teamInput(p) {
     };
 }
 
+const START_MESSAGES = {
+    zone: 'Tenez la zone !', flag: 'Prenez le drapeau adverse !', neutral: 'Prenez le drapeau et rapportez-le !',
+    case: 'Prenez la mallette !', hack: 'Prenez la télécommande !', cap: 'Chassez le monstre-capsule !'
+};
+
 /* ----- Hits ----- */
+// Whatever a fighter carries falls where he is: a flag, the neutral flag, the briefcase or the remote control
+function dropCarry(p) {
+    const tm = teamMatch;
+    if (tm.kind === 'flag') { dropFlag(p); return; }
+    const it = tm.item;
+    if (!it || it.carrier !== p) return;
+    const cx = p.x + p.w / 2;
+    const s = tm.surfaces[surfaceBelow(tm.surfaces, cx, p.y + p.h, tm.common)];
+    Object.assign(it, {
+        state: 'dropped', carrier: null, timer: ITEM_DROP_FRAMES, lock: p, lockTimer: 50,
+        x: Math.max(s.x + 10, Math.min(s.x + s.w - 10, cx)), y: s.y
+    });
+    tm.hack = 0;
+    tm.caseTick = 0;
+    teamSay(`${itemName()} lâché${tm.kind === 'hack' ? 'e' : (tm.kind === 'case' ? 'e' : '')} !`, '#fde047');
+}
 function dropFlag(p) {
-    if (teamMatch.mode !== 'flag') return;
+    if (teamMatch.kind !== 'flag') return;
     const f = teamMatch.flags[1 - p.team];
     if (f.carrier !== p) return;
     const cx = p.x + p.w / 2;
@@ -350,8 +469,9 @@ function dropFlag(p) {
 // Out of the arena for a moment, back at the base
 function knockOut(p) {
     if (p.out > 0 || p.invulnTimer > 0) return false;
-    dropFlag(p);
+    dropCarry(p);
     p.out = RESPAWN_FRAMES;
+    p.hammerTimer = 0; // a hammer is lost with the fighter
     p.brain.script = null;
     screenShake = 8;
     audio.hurt();
@@ -361,19 +481,28 @@ function knockOut(p) {
 }
 // Thrown in the air, cannot move, drops the flag; a touch now knocks out
 function daze(p) {
-    if (p.out > 0 || p.invulnTimer > 0 || p.dazeTimer > 0) return;
-    dropFlag(p);
-    p.dazeTimer = DAZE_FRAMES;
+    if (p.out > 0 || p.invulnTimer > 0 || p.dazeTimer > 0) return false;
+    dropCarry(p);
+    p.dazeTimer = teamMatch.stun ? STUN_FRAMES : DAZE_FRAMES;
     p.vy = -6.5;
     p.vx *= 0.3;
     p.brain.script = null;
     audio.stun();
     addFloatingText(p.x, p.y - 16, 'ÉTOURDI !', '#fde047');
+    return true;
 }
-// Monsters: a kicked one knocks out opponents, a walking one only dazes
+// "Stun" modes: the first hit stuns, a hit on a fighter who is already stunned knocks him out
+function stunOrKnockOut(target) {
+    if (target.dazeTimer > 0) return knockOut(target);
+    return daze(target);
+}
+// Monsters: a kicked one knocks out opponents (stuns them in the stun modes), a walking one only stuns
 function teamDamage(target, attacker) {
     if (!attacker) daze(target);
-    else if (attacker.team !== target.team) knockOut(target);
+    else if (attacker.team !== target.team) {
+        if (teamMatch.stun) stunOrKnockOut(target);
+        else knockOut(target);
+    }
 }
 function teamShockwave(player, plat, hitX) {
     players.forEach((p) => {
@@ -394,10 +523,13 @@ function teamContacts() {
             const a = players[i];
             const b = players[j];
             if (a.team === b.team || a.out > 0 || b.out > 0 || !checkAABB(a, b)) continue;
-            if (stomps(a, b)) { knockOut(b); a.vy = -8.5; }
-            else if (stomps(b, a)) { knockOut(a); b.vy = -8.5; }
-            else if (a.dazeTimer > 0 && !(b.dazeTimer > 0)) knockOut(a);
-            else if (b.dazeTimer > 0 && !(a.dazeTimer > 0)) knockOut(b);
+            // Stun modes: a jump on the head stuns, a second one knocks out; touching a stunned fighter does nothing.
+            // Classic modes: a jump on the head knocks out, and so does touching a stunned fighter.
+            const hit = (target) => (teamMatch.stun ? stunOrKnockOut(target) : knockOut(target));
+            if (stomps(a, b)) { hit(b); a.vy = -8.5; }
+            else if (stomps(b, a)) { hit(a); b.vy = -8.5; }
+            else if (!teamMatch.stun && a.dazeTimer > 0 && !(b.dazeTimer > 0)) knockOut(a);
+            else if (!teamMatch.stun && b.dazeTimer > 0 && !(a.dazeTimer > 0)) knockOut(b);
             else if (Math.round(S.collision) >= 1) {
                 // Option « Collision entre personnages » : sans elle, les adversaires se traversent
                 const push = a.x < b.x ? -3 : 3;
@@ -409,10 +541,15 @@ function teamContacts() {
 }
 
 /* ----- Objectives ----- */
-function teamScore(team) {
+function teamScore(team, points = 1) {
     const tm = teamMatch;
-    tm.score[team]++;
+    tm.score[team] += points;
     if (tm.score[team] >= TEAM_MODES[tm.mode].target || tm.overtime) endTeamMatch(team);
+}
+// Décapsuleur: a coin picked up is worth points to the team of the fighter who took it
+function teamCoinTaken(p, value) {
+    addFloatingText(p.x, p.y - 20, `+${value} PT${value > 1 ? 'S' : ''}`, TEAM_INFO[p.team].color);
+    if (gameState === 'playing') teamScore(p.team, value);
 }
 function stepZone() {
     const tm = teamMatch;
@@ -429,7 +566,7 @@ function stepZone() {
         const other = others.filter((z) => (z.x - W / 2) * (tm.zone.x - W / 2) <= 0);
         const pool = other.length ? other : others;
         tm.zone = pool[Math.floor(Math.random() * pool.length)] || tm.zone;
-        tm.zoneTimer = ZONE_FRAMES;
+        tm.zoneTimer = tm.zoneFrames;
         audio.coin();
         teamSay('La zone se déplace !');
     }
@@ -482,6 +619,121 @@ function stepFlags() {
     }
 }
 
+/* ----- One neutral item: the flag that changes place, the briefcase, the remote control ----- */
+const itemName = () => ({ neutral: 'Drapeau', case: 'Mallette', hack: 'Télécommande' }[teamMatch.kind] || 'Objet');
+const ITEM_KINDS = ['neutral', 'case', 'hack'];
+const hasItem = () => !!(teamMatch && teamMatch.item);
+
+// A spot for the item or the console, never one of `exclude`; `farFrom` keeps the remote away from the console
+function pickSpot(exclude, farFrom) {
+    const tm = teamMatch;
+    const ok = (z) => !exclude.includes(z) && (!farFrom || z.surface !== farFrom.surface || Math.abs(z.x - farFrom.x) >= 320);
+    let pool = tm.spots.filter(ok);
+    if (!pool.length) pool = tm.spots.filter((z) => !exclude.includes(z));
+    if (!pool.length) pool = tm.spots;
+    return pool[Math.floor(Math.random() * pool.length)];
+}
+function newItem(spot) {
+    return { state: 'free', x: spot.x, y: spot.y, carrier: null, timer: teamMatch.itemFrames, lock: null, lockTimer: 0, spot };
+}
+function initItems() {
+    const tm = teamMatch;
+    tm.item = null;
+    tm.console = null;
+    if (!ITEM_KINDS.includes(tm.kind)) return;
+    // The first item is in the middle of the arena (the hacker's remote far from the console, which is there)
+    if (tm.kind === 'hack') {
+        tm.console = { x: tm.zone.x, y: tm.zone.y, half: HACK_HALF, spot: tm.zone };
+        tm.item = newItem(pickSpot([tm.zone], tm.zone));
+    } else {
+        tm.item = newItem(tm.zone);
+    }
+}
+function relocateItem(message) {
+    const tm = teamMatch;
+    const it = tm.item;
+    const spot = pickSpot([it.spot], tm.kind === 'hack' ? tm.console.spot : null);
+    Object.assign(it, { state: 'free', carrier: null, x: spot.x, y: spot.y, timer: tm.itemFrames, lock: null, lockTimer: 0, spot });
+    tm.hack = 0;
+    tm.caseTick = 0;
+    addParticles(it.x, it.y - 20, '#fde047', 14, 4);
+    if (message) teamSay(message);
+}
+const onConsole = (p) => {
+    const c = teamMatch.console;
+    return Math.abs(p.x + p.w / 2 - c.x) <= c.half && Math.abs(p.y + p.h - c.y) <= 6;
+};
+function stepItem() {
+    const tm = teamMatch;
+    const it = tm.item;
+    if (it.lockTimer > 0 && --it.lockTimer === 0) it.lock = null;
+    if (it.state === 'carried') {
+        const p = it.carrier;
+        it.x = p.x + p.w / 2;
+        it.y = p.y + p.h;
+        const info = TEAM_INFO[p.team];
+        if (tm.kind === 'neutral') {
+            const base = tm.bases[p.team];
+            if (Math.abs(it.x - base.x) <= 34 && Math.abs(it.y - base.y) <= 30) {
+                audio.win();
+                addParticles(base.x, base.y - 20, info.color, 24, 5);
+                relocateItem(`L'équipe ${info.name} marque ! Le drapeau change de place`);
+                teamScore(p.team);
+            }
+        } else if (tm.kind === 'case') {
+            if (++tm.caseTick >= 60) {
+                tm.caseTick = 0;
+                addFloatingText(p.x, p.y - 20, '+1', info.color);
+                teamScore(p.team);
+            }
+        } else if (tm.kind === 'hack') {
+            if (onConsole(p) && !(p.dazeTimer > 0)) {
+                tm.hackBy = p.team;
+                if (tm.hack % 40 === 0) audio.blip();
+                if (++tm.hack >= HACK_FRAMES) {
+                    audio.win();
+                    addParticles(tm.console.x, tm.console.y - 24, info.color, 28, 6);
+                    const msg = `Console piratée par l'équipe ${info.name} !`;
+                    // The console and the remote both go somewhere else
+                    const spot = pickSpot([tm.console.spot], null);
+                    tm.console = { x: spot.x, y: spot.y, half: HACK_HALF, spot };
+                    relocateItem(msg);
+                    teamScore(p.team);
+                }
+            } else {
+                tm.hack = Math.max(0, tm.hack - 2);
+            }
+        }
+        return;
+    }
+    // On the ground: it changes place when nobody takes it
+    if (--it.timer <= 0) {
+        relocateItem(`${itemName()} ${tm.kind === 'neutral' ? 'a changé' : 'a changé'} de place !`);
+        return;
+    }
+    tm.hack = Math.max(0, tm.hack - 2);
+    const box = { x: it.x - 14, y: it.y - 44, w: 28, h: 44 };
+    for (const p of players) {
+        if (p.out > 0 || p.dazeTimer > 0 || p === it.lock || !checkAABB(p, box)) continue;
+        it.state = 'carried';
+        it.carrier = p;
+        audio.blip();
+        teamSay(`${itemName()} pris${tm.kind === 'neutral' ? '' : 'e'} par l'équipe ${TEAM_INFO[p.team].name}`, TEAM_INFO[p.team].color);
+        break;
+    }
+}
+
+/* ----- Décapsuleur: the main monster comes back some time after being beaten ----- */
+function stepCap() {
+    const tm = teamMatch;
+    if (enemies.some((e) => e.type === 'roi')) { tm.kingTimer = -1; return; }
+    if (tm.kingTimer < 0) tm.kingTimer = KING_RESPAWN_FRAMES;
+    else if (--tm.kingTimer <= 0) {
+        spawnKing();
+        teamSay('Le monstre-capsule arrive !', '#fb923c');
+    }
+}
+
 // One step of the team rules, after fighters and monsters have moved
 function teamStep() {
     const tm = teamMatch;
@@ -501,8 +753,10 @@ function teamStep() {
         powBlock.charges = 1;
         tm.powWait = POW_RECHARGE_FRAMES;
     }
-    if (tm.mode === 'zone') stepZone();
-    else stepFlags();
+    if (tm.kind === 'zone') stepZone();
+    else if (tm.kind === 'flag') stepFlags();
+    else if (tm.kind === 'cap') stepCap();
+    else stepItem();
     if (gameState !== 'playing' || --tm.timeLeft > 0) return;
     if (tm.overtime) endTeamMatch(null);
     else if (tm.score[0] !== tm.score[1]) endTeamMatch(tm.score[0] > tm.score[1] ? 0 : 1);
@@ -534,7 +788,8 @@ function endTeamMatch(winner) {
 
 /* ----- Drawing ----- */
 function drawFlag(x, feet, team) {
-    const info = TEAM_INFO[team];
+    // team -1: the neutral flag of the "Drapeau voyageur" mode, gold
+    const info = team < 0 ? { color: '#fde047' } : TEAM_INFO[team];
     const wave = Math.sin(performance.now() / 160 + team * 2) * 2;
     ctx.fillStyle = '#e2e8f0';
     ctx.fillRect(x - 2, feet - 42, 3, 42);
@@ -549,6 +804,90 @@ function drawFlag(x, feet, team) {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 }
+// The briefcase and the remote control, standing on `feet` (also used to show them in the hands of a carrier)
+function drawCase(x, feet, glow) {
+    if (glow) glowDot(x, feet - 12, 30, '#fde047', 0.45);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(x - 15, feet - 20, 30, 20);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(x - 15, feet - 20, 30, 5);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 15, feet - 20, 30, 20);
+    ctx.beginPath();
+    ctx.moveTo(x - 6, feet - 20);
+    ctx.lineTo(x - 6, feet - 26);
+    ctx.lineTo(x + 6, feet - 26);
+    ctx.lineTo(x + 6, feet - 20);
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(x - 3, feet - 11, 6, 5);
+}
+function drawRemote(x, feet, glow) {
+    const blink = Math.floor(performance.now() / 260) % 2 === 0;
+    if (glow) glowDot(x, feet - 16, 30, '#34d399', 0.4);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(x - 9, feet - 30, 18, 30);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 9, feet - 30, 18, 30);
+    ctx.fillStyle = '#34d399';
+    ctx.fillRect(x - 6, feet - 27, 12, 8);
+    ctx.fillStyle = '#f87171';
+    ctx.fillRect(x - 6, feet - 14, 5, 5);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(x + 1, feet - 14, 5, 5);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(x - 6, feet - 7, 12, 4);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.moveTo(x + 4, feet - 30);
+    ctx.lineTo(x + 8, feet - 40);
+    ctx.stroke();
+    ctx.fillStyle = blink ? '#f87171' : '#7f1d1d';
+    ctx.fillRect(x + 6, feet - 43, 4, 4);
+}
+function drawItemGlyph(kind, x, feet, glow) {
+    if (kind === 'neutral') drawFlag(x, feet, -1);
+    else if (kind === 'case') drawCase(x, feet, glow);
+    else drawRemote(x, feet, glow);
+}
+// The console of the hacker mode: a terminal on a pad, with the hacking progress above it
+function drawConsole() {
+    const tm = teamMatch;
+    const c = tm.console;
+    const ready = tm.item && tm.item.state === 'carried';
+    const busy = tm.hack > 0;
+    const color = busy ? TEAM_INFO[Math.max(0, tm.hackBy)].color : (ready ? '#34d399' : '#94a3b8');
+    ctx.globalAlpha = busy ? 0.2 : 0.1;
+    ctx.fillStyle = color;
+    ctx.fillRect(c.x - c.half, c.y - 12, c.half * 2, 12);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.lineDashOffset = -performance.now() / 70;
+    ctx.strokeRect(c.x - c.half, c.y - 12, c.half * 2, 12);
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(c.x - 20, c.y - 40, 40, 28);
+    ctx.strokeStyle = color;
+    ctx.strokeRect(c.x - 20, c.y - 40, 40, 28);
+    ctx.fillStyle = busy ? color : '#134e4a';
+    ctx.fillRect(c.x - 15, c.y - 36, 30, 14);
+    ctx.fillStyle = '#0f172a';
+    for (let i = 0; i < 3; i++) ctx.fillRect(c.x - 12 + i * 9, c.y - 34 + ((Math.floor(performance.now() / 120) + i) % 3) * 3, 6, 2);
+    ctx.fillStyle = color;
+    ctx.font = 'bold 8px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(busy ? `PIRATAGE ${Math.round(tm.hack / HACK_FRAMES * 100)} %` : 'CONSOLE', c.x, c.y - 48);
+    if (busy) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(c.x - 31, c.y - 70, 62, 9);
+        ctx.fillStyle = color;
+        ctx.fillRect(c.x - 30, c.y - 69, 60 * tm.hack / HACK_FRAMES, 7);
+    }
+}
 function drawTeamObjects() {
     const tm = teamMatch;
     ctx.save();
@@ -561,8 +900,8 @@ function drawTeamObjects() {
         ctx.fillRect(b.x - 34, b.y + 4, 68, 15);
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 8px "Press Start 2P", monospace';
-        ctx.fillText(tm.mode === 'flag' ? 'BASE' : info.name.toUpperCase(), b.x, b.y + 15);
-        if (tm.mode === 'flag' && tm.flags[team].state !== 'home') {
+        ctx.fillText(tm.kind === 'flag' || tm.kind === 'neutral' ? 'BASE' : info.name.toUpperCase(), b.x, b.y + 15);
+        if (tm.kind === 'flag' && tm.flags[team].state !== 'home') {
             ctx.strokeStyle = info.color;
             ctx.lineWidth = 2;
             ctx.setLineDash([4, 4]);
@@ -570,7 +909,20 @@ function drawTeamObjects() {
             ctx.setLineDash([]);
         }
     });
-    if (tm.mode === 'zone') {
+    if (tm.item) {
+        if (tm.console) drawConsole();
+        const it = tm.item;
+        if (it.state !== 'carried') {
+            drawItemGlyph(tm.kind, it.x, it.y, true);
+            // Time left before it changes place
+            ctx.fillStyle = '#fde047';
+            const share = Math.max(0, it.timer / (it.state === 'dropped' ? ITEM_DROP_FRAMES : tm.itemFrames));
+            ctx.globalAlpha = 0.8;
+            ctx.fillRect(it.x - 16, it.y - 56, 32 * Math.min(1, share), 3);
+            ctx.globalAlpha = 1;
+        }
+    }
+    if (tm.kind === 'zone') {
         const z = tm.zone;
         const color = tm.contested ? '#fde047' : (tm.owner >= 0 ? TEAM_INFO[tm.owner].color : '#e2e8f0');
         const moving = tm.zoneTimer < 180 && Math.floor(tm.zoneTimer / 12) % 2 === 0;
@@ -587,8 +939,9 @@ function drawTeamObjects() {
         ctx.fillStyle = color;
         ctx.font = 'bold 10px "Press Start 2P", monospace';
         const label = tm.contested ? 'DISPUTÉE' : (tm.owner >= 0 ? TEAM_INFO[tm.owner].name.toUpperCase() : 'ZONE');
-        ctx.fillText(tm.zoneTimer < 180 ? `${label} ${Math.ceil(tm.zoneTimer / 60)}` : label, z.x, z.y - ZONE_HEIGHT - 6);
-    } else {
+        const name = tm.mode === 'roi' && !tm.contested && tm.owner < 0 ? 'ZONE DU ROI' : label;
+        ctx.fillText(tm.zoneTimer < 180 ? `${label} ${Math.ceil(tm.zoneTimer / 60)}` : name, z.x, z.y - ZONE_HEIGHT - 6);
+    } else if (tm.kind === 'flag') {
         tm.flags.forEach((f, team) => {
             if (f.state === 'carried') return;
             drawFlag(f.x, f.y, team);
@@ -602,10 +955,26 @@ function drawTeamObjects() {
 }
 // Drawn over the fighters: carried flags and dizzy stars
 function drawTeamTop() {
-    if (teamMatch.mode === 'flag') {
-        teamMatch.flags.forEach((f, team) => {
+    const tm = teamMatch;
+    if (tm.kind === 'flag') {
+        tm.flags.forEach((f, team) => {
             if (f.state === 'carried') drawFlag(f.carrier.x + f.carrier.w / 2 - f.carrier.facing * 12, f.carrier.y + 6, team);
         });
+    } else if (tm.item && tm.item.state === 'carried') {
+        // The neutral item is carried behind the shoulder, with a ring that everybody sees
+        const c = tm.item.carrier;
+        const cx = c.x + c.w / 2;
+        if (tm.kind === 'neutral') drawFlag(cx - c.facing * 12, c.y + 6, -1);
+        else drawItemGlyph(tm.kind, cx - c.facing * 14, c.y + 26, false);
+        const t = performance.now() / 300;
+        ctx.save();
+        ctx.strokeStyle = TEAM_INFO[c.team].color;
+        ctx.globalAlpha = 0.5 + 0.3 * Math.sin(t);
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(cx, c.y + c.h / 2, 26 + Math.sin(t) * 2, 34 + Math.sin(t) * 2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
     }
     players.forEach((p) => {
         if (p.out > 0 || !(p.dazeTimer > 0)) return;
@@ -637,6 +1006,34 @@ function drawTeamBadge(p) {
     ctx.fillStyle = p.isAI ? '#ffffff' : '#020617';
     ctx.fillText(p.name, cx, p.y - 9);
 }
+// Under the banner: who holds the item, or the state of the main monster
+function drawTeamStatus() {
+    const tm = teamMatch;
+    let text = '';
+    let color = '#e2e8f0';
+    if (tm.item) {
+        const it = tm.item;
+        const name = itemName().toUpperCase();
+        if (it.state === 'carried') {
+            text = `${name} : PORTÉ${tm.kind === 'neutral' ? '' : 'E'} PAR ${TEAM_INFO[it.carrier.team].name.toUpperCase()}`;
+            color = TEAM_INFO[it.carrier.team].color;
+        } else {
+            text = `${name} : ${it.state === 'dropped' ? 'À TERRE' : 'LIBRE'} ${Math.ceil(it.timer / 60)}`;
+        }
+    } else if (tm.kind === 'cap') {
+        const king = enemies.find((e) => e.type === 'roi');
+        text = king ? 'MONSTRE-CAPSULE : BOUCHON DE 5 POINTS' : `MONSTRE-CAPSULE DANS ${Math.max(0, Math.ceil(tm.kingTimer / 60))} S`;
+        color = '#fb923c';
+    }
+    if (!text) return;
+    ctx.font = 'bold 9px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    const w = ctx.measureText(text).width + 22;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+    ctx.fillRect(W / 2 - w / 2, 58, w, 18);
+    ctx.fillStyle = color;
+    ctx.fillText(text, W / 2, 71);
+}
 function drawTeamHUD() {
     const tm = teamMatch;
     const mode = TEAM_MODES[tm.mode];
@@ -653,12 +1050,13 @@ function drawTeamHUD() {
         ctx.font = 'bold 18px "Press Start 2P", monospace';
         ctx.fillStyle = '#fde047';
         ctx.fillText(`${tm.score[team]}/${mode.target}`, x, 47);
-        if (tm.mode === 'flag' && tm.flags[team].state !== 'home') {
+        if (tm.kind === 'flag' && tm.flags[team].state !== 'home') {
             ctx.font = 'bold 9px "Press Start 2P", monospace';
             ctx.fillStyle = info.color;
             ctx.fillText(tm.flags[team].state === 'carried' ? 'DRAPEAU PRIS' : 'DRAPEAU À TERRE', right ? W - 150 : 150, 44);
         }
     });
+    drawTeamStatus();
     ctx.textAlign = 'center';
     ctx.font = 'bold 14px "Press Start 2P", monospace';
     ctx.fillStyle = tm.overtime ? '#fb923c' : '#f8fafc';
@@ -671,9 +1069,17 @@ function drawTeamHUD() {
 // Zoomed views: point to the objectives that are off screen
 function drawTeamArrows(x0, y0, vw, vh, cx, cy, zoom) {
     const tm = teamMatch;
-    const targets = tm.mode === 'zone'
-        ? [{ x: tm.zone.x, y: tm.zone.y - ZONE_HEIGHT / 2, color: '#fde047', label: 'Z' }]
-        : tm.flags.map((f, team) => ({ x: f.x, y: f.y - 22, color: TEAM_INFO[team].color, label: 'D' }));
+    let targets;
+    if (tm.kind === 'zone') targets = [{ x: tm.zone.x, y: tm.zone.y - ZONE_HEIGHT / 2, color: '#fde047', label: 'Z' }];
+    else if (tm.kind === 'flag') targets = tm.flags.map((f, team) => ({ x: f.x, y: f.y - 22, color: TEAM_INFO[team].color, label: 'D' }));
+    else if (tm.kind === 'cap') {
+        targets = enemies.filter((e) => e.type === 'roi').map((e) => ({ x: e.x + e.w / 2, y: e.y + e.h / 2, color: '#fb923c', label: 'M' }));
+    } else {
+        const label = { neutral: 'D', case: 'M', hack: 'T' }[tm.kind];
+        targets = [{ x: tm.item.x, y: tm.item.y - 22, color: '#fde047', label }];
+        if (tm.console) targets.push({ x: tm.console.x, y: tm.console.y - 22, color: '#34d399', label: 'C' });
+        else if (tm.kind === 'neutral') targets.push(...tm.bases.map((b, team) => ({ x: b.x, y: b.y - 22, color: TEAM_INFO[team].color, label: 'B' })));
+    }
     targets.forEach((t) => {
         const sx = x0 + vw / 2 + (t.x - cx) * zoom;
         const sy = y0 + vh / 2 + (t.y - cy) * zoom;
