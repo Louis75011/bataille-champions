@@ -29,6 +29,7 @@ let currentLevel = LEVELS[0];
 let players = [];
 let enemies = [];
 let coins = [];
+let stars = []; // angelic stars wandering around (invincibility)
 let particles = [];
 let floatingTexts = [];
 let brickBumps = []; // Ondes de choc visuelles sur les briques
@@ -101,6 +102,7 @@ function createPlayer(id, heroIndex, startX, facing, skin = 0) {
         score: 0,
         hearts: S.hearts,
         invulnTimer: 0,
+        starTimer: 0, // frames of invincibility left (angelic star)
         stunTimer: 0,
         animFrame: 0,
         isAI: id === 2 && selectedMode === 'ai',
@@ -139,6 +141,7 @@ function startMatch() {
     ];
     enemies = [];
     coins = [];
+    stars = [];
     particles = [];
     floatingTexts = [];
     brickBumps = [];
@@ -168,6 +171,11 @@ function startMatch() {
 
     document.getElementById('hud-p2-keys').style.display = selectedMode === '2p' ? 'block' : 'none';
 
+    // The bot learns its routes between bricks now rather than in the middle of a match
+    players.forEach((p) => {
+        if (p.isAI) { p.nav = navFor(p.hero); p.navHero = p.hero; p.brain = newBrain(); }
+    });
+
     // Faire apparaître 2 premiers ennemis immédiatement
     spawnEnemy(1);
     spawnEnemy(-1);
@@ -193,13 +201,17 @@ function spawnEnemy(forcedDir = null) {
     const dir = forcedDir !== null ? forcedDir : (Math.random() < 0.5 ? 1 : -1);
     const pipe = dir === 1 ? TOP_PIPES[0] : TOP_PIPES[1];
 
-    // Sélection pondérée des types d'ennemis
+    // Sélection pondérée des types d'ennemis (la tortue n'apparaît qu'en duel)
     const rand = Math.random();
     let type = 'carapace';
-    if (rand > 0.68) type = 'crabe';
+    if (!teamMatch && rand < 0.24) type = 'tortue';
+    else if (rand > 0.68) type = 'crabe';
     else if (rand > 0.42) type = 'sphere';
+    // The turtle is green most of the time; the red one is faster and hops
+    const red = type === 'tortue' && Math.random() < 0.3;
 
-    const baseSpeed = type === 'sphere' ? 2.6 : (type === 'crabe' ? 2.1 : 1.9);
+    const baseSpeed = type === 'tortue' ? (red ? RED_TURTLE_SPEED : GREEN_TURTLE_SPEED)
+        : (type === 'sphere' ? 2.6 : (type === 'crabe' ? 2.1 : 1.9));
 
     enemies.push({
         type,
@@ -215,26 +227,68 @@ function spawnEnemy(forcedDir = null) {
         stunTimer: 0,
         hp: type === 'crabe' ? 2 : 1,
         angry: false,
+        red,
+        jumpTimer: 50 + Math.floor(Math.random() * 60),
         kickedBy: null,
         animTimer: 0
     });
 }
 
+const GREEN_TURTLE_SPEED = 2.1;
+const RED_TURTLE_SPEED = 2.9;
+const RED_TURTLE_JUMP = -9.6;
+
+// Walking speed of a monster that gets back on its feet or comes out of a pipe
+function walkPace(e, normal, angry) {
+    if (e.type === 'tortue') return e.red ? RED_TURTLE_SPEED : GREEN_TURTLE_SPEED;
+    return e.angry ? angry : normal;
+}
+
 /**
- * Apparition de pièces bonus
+ * A monster is beaten (kicked away, hit by a sliding one, or touched by an angelic star):
+ * the only reward is a coin that comes out of one of the two top pipes, picked at random.
+ * Only the coin gives a point.
  */
-function spawnCoin() {
-    if (coins.length >= 3) return;
-    const plat = currentLevel.platforms[Math.floor(Math.random() * currentLevel.platforms.length)];
-    const cx = plat.x + 24 + Math.random() * Math.max(20, plat.w - 48);
+const COIN_CAP = 8;
+function spawnCoinFromPipe() {
+    if (teamMatch) return;
+    const pipe = TOP_PIPES[Math.random() < 0.5 ? 0 : 1];
+    if (coins.length >= COIN_CAP) coins.shift();
     coins.push({
-        x: cx,
-        y: plat.y - 28,
+        x: pipe.dir === 1 ? pipe.x + pipe.w - 10 : pipe.x - 10,
+        y: pipe.y + 8,
         w: 20,
         h: 24,
-        life: Math.round(600 * S.coinLife),
+        vx: pipe.dir * (1.5 + Math.random() * 1.5),
+        vy: -(3 + Math.random() * 2),
+        life: Math.round(840 * S.coinLife),
         bob: Math.random() * Math.PI * 2
     });
+    audio.pipe();
+    addParticles(pipe.dir === 1 ? pipe.x + pipe.w : pipe.x, pipe.y + 20, currentLevel.pipeHighlight, 8, 2.5);
+    addParticles(pipe.dir === 1 ? pipe.x + pipe.w : pipe.x, pipe.y + 20, '#fde047', 6, 2.5);
+}
+
+/**
+ * Apparition rare de l'étoile angélique, par un tuyau du haut : elle se balade en rebondissant
+ */
+const STAR_FRAMES = 480;       // invincibility lasts 8 seconds
+const STAR_WANDER_FRAMES = 1080; // a star nobody takes fades after 18 seconds
+function spawnStar() {
+    const pipe = TOP_PIPES[Math.random() < 0.5 ? 0 : 1];
+    stars.push({
+        x: pipe.dir === 1 ? pipe.x + pipe.w - 10 : pipe.x - 18,
+        y: pipe.y + 4,
+        w: 28,
+        h: 28,
+        vx: pipe.dir * 1.9,
+        vy: -4,
+        dir: pipe.dir,
+        life: STAR_WANDER_FRAMES
+    });
+    audio.pipe();
+    addParticles(pipe.dir === 1 ? pipe.x + pipe.w : pipe.x, pipe.y + 20, '#fef3c7', 14, 3);
+    addFloatingText(W / 2 - 16, 100, 'ÉTOILE ANGÉLIQUE !', '#fde68a');
 }
 
 /**
@@ -330,7 +384,7 @@ function bumpEnemy(enemy, player) {
         // Un second coup par dessous remet l'ennemi sur pied (règle arcade classique)
         enemy.state = 'walk';
         enemy.stunTimer = 0;
-        enemy.vx = enemy.dir * (enemy.angry ? 3.2 : 2.0);
+        enemy.vx = enemy.dir * walkPace(enemy, 2.0, 3.2);
         addFloatingText(enemy.x, enemy.y - 10, 'RELEVÉ !', '#94a3b8');
         return;
     }
@@ -367,7 +421,8 @@ function triggerPowBlock(player) {
 
     // Étourdit tous les ennemis au sol
     enemies.forEach((enemy) => {
-        if ((enemy.onGround || enemy.bouncing) && enemy.state === 'walk') {
+        // The red turtle hops: it counts as grounded for the POW block
+        if ((enemy.onGround || enemy.bouncing || (enemy.type === 'tortue' && enemy.red)) && enemy.state === 'walk') {
             enemy.vy = -7;
             enemy.state = 'stunned';
             enemy.stunTimer = Math.round(S.stun * 60);
@@ -390,7 +445,7 @@ function awardPoint(player, reasonText = '+1 PT') {
 
 function damagePlayer(target, attacker = null) {
     if (teamMatch) { teamDamage(target, attacker); return; }
-    if (target.invulnTimer > 0) return;
+    if (target.invulnTimer > 0 || target.starTimer > 0) return;
     target.hearts--;
     target.invulnTimer = Math.round(S.invuln * 60);
     target.vy = -7.5;
@@ -399,9 +454,7 @@ function damagePlayer(target, attacker = null) {
     addParticles(target.x + target.w / 2, target.y + target.h / 2, '#f43f5e', 18, 5);
     addFloatingText(target.x, target.y - 20, '-1 ♥', '#f43f5e');
 
-    if (attacker && attacker.id !== target.id) {
-        awardPoint(attacker, '+1 KO !');
-    }
+    // A hit only costs a heart: points come from coins alone
     checkVictoryCondition();
 }
 
@@ -453,6 +506,9 @@ function checkVictoryCondition() {
  */
 function computeAIInputs(ai) {
     const input = { left: false, right: false, jump: false };
+    // A jump route is followed to its end, whatever happens around
+    const underway = duelScript(ai);
+    if (underway) return underway;
     if (ai.aiJumpCooldown > 0) ai.aiJumpCooldown--;
     if (ai.aiPowCd > 0) ai.aiPowCd--;
     const level = Math.round(S.aiLevel);
@@ -469,8 +525,9 @@ function computeAIInputs(ai) {
 
     // 1. Priorité : éviter un monstre glissant ou qui marche tout près (dès le niveau Normal, seulement s'il vient vers le bot)
     // Difficile : plus prudent, et sans crainte pendant l'invulnérabilité qui suit une blessure
+    // With an angelic star the bot fears nothing
     const dodgeR = hard ? 115 : 85;
-    for (const e of (hard && ai.invulnTimer > 30 ? [] : enemies)) {
+    for (const e of ((hard && ai.invulnTimer > 30) || ai.starTimer > 0 ? [] : enemies)) {
         const dx = (e.x + e.w / 2) - aiCx;
         const dy = Math.abs(e.y - ai.y);
         // Un monstre lancé arrive vite (8 px par image) : le bot saute dès qu'il le voit venir
@@ -515,16 +572,36 @@ function computeAIInputs(ai) {
         }
     }
 
-    // Pièce à prendre : sur le même étage ; en hauteur seulement pour Difficile
+    // Pièce (ou étoile) à prendre. Les pièces sont la seule source de points : dès le niveau Normal le bot va les chercher
+    // sur une autre brique en suivant les trajets appris (duelTravel), l'étoile passe avant.
     let coin = null;
-    if (smart && coins.length > 0) {
-        let coinDist = hard ? 520 : 380;
-        for (const c of coins) {
+    let coinRoute = false;
+    // Facile y va aussi, mais hésite (sa marche est celle du niveau Facile) et ignore l'étoile.
+    if (coins.length > 0 || (smart && stars.length > 0)) {
+        if (!ai.nav || ai.navHero !== ai.hero) { ai.nav = navFor(ai.hero); ai.navHero = ai.hero; ai.brain = newBrain(); }
+        const here = ai.onGround ? surfaceUnder(ai, ai.nav.surfaces) : -1;
+        let bestCost = Infinity;
+        for (const c of (smart ? coins.concat(stars) : coins)) {
             const rise = (ai.y + ai.h) - (c.y + c.h);
             const dxc = Math.abs(wrapDx(aiCx, c.x + c.w / 2));
-            const sameFloor = Math.abs(rise) < 40;
-            const above = hard && rise >= 40 && rise < 100 && dxc < 160;
-            if ((sameFloor || above) && dxc < coinDist) { coin = c; coinDist = dxc; }
+            let cost = Infinity;
+            let route = false;
+            if (Math.abs(rise) < 40 && dxc < (hard ? 520 : 380)) cost = dxc;
+            else if (here >= 0) {
+                const cs = surfaceBelow(ai.nav.surfaces, c.x + c.w / 2, c.y + c.h, navAll(ai.nav));
+                if (cs !== here && nextHop(ai.nav, here, cs) >= 0) { cost = dxc + 160; route = true; }
+            } else if (rise >= 40 && rise < 100 && dxc < (hard ? 160 : 110)) cost = dxc;
+            if (stars.includes(c)) cost -= 150;
+            if (cost < bestCost) { bestCost = cost; coin = c; coinRoute = route; }
+        }
+    }
+    // Invincible: hunt the nearest monster, each one beaten leaves a coin
+    let hunted = null;
+    if (ai.starTimer > 0 && enemies.length > 0) {
+        let bestD = Infinity;
+        for (const e of enemies) {
+            const d = Math.hypot(e.x - ai.x, e.y - ai.y);
+            if (d < bestD) { bestD = d; hunted = e; }
         }
     }
 
@@ -532,11 +609,19 @@ function computeAIInputs(ai) {
     const walkers = hard ? enemies.filter((e) => e.state === 'walk' && (e.onGround || e.bouncing)).length : 0;
     const onFloor = ai.y + ai.h >= FLOOR_Y - 2;
 
-    if (stunned && !(coin && stunnedDist > 200)) {
+    if (hunted) {
+        targetX = hunted.x + hunted.w / 2;
+        targetY = hunted.y;
+        action = 'hunt';
+    } else if (stunned && !(coin && stunnedDist > 200)) {
         targetX = stunned.x + stunned.w / 2;
         targetY = stunned.y;
         action = 'kick';
     } else if (coin) {
+        if (coinRoute) {
+            const step = duelTravel(ai, { x: coin.x + coin.w / 2, y: coin.y + coin.h });
+            if (step) return step;
+        }
         targetX = coin.x + coin.w / 2;
         targetY = coin.y;
         action = 'coin';
@@ -685,6 +770,7 @@ function updatePlayers() {
     players.forEach((p) => {
         if (p.out > 0) return; // knocked out in a team mode, waiting to respawn
         if (p.invulnTimer > 0) p.invulnTimer--;
+        if (p.starTimer > 0) p.starTimer--;
 
         // Lecture des commandes
         let moveLeft = false;
@@ -697,7 +783,8 @@ function updatePlayers() {
             moveRight = cmd.right;
             wantJump = cmd.jump;
         } else if (p.isAI) {
-            const delay = [1, 10, 2, 1][Math.round(S.aiLevel)] || 2; // Facile hesite, Normal decide toutes les 2 images, Difficile a chaque image
+            // Facile hesite, Normal decide toutes les 2 images, Difficile a chaque image ; a jump route is followed image by image
+            const delay = (p.brain && p.brain.script) ? 1 : ([1, 10, 2, 1][Math.round(S.aiLevel)] || 2);
             if (!p.aiCmd || frameCount % delay === 0) p.aiCmd = computeAIInputs(p);
             moveLeft = p.aiCmd.left;
             moveRight = p.aiCmd.right;
@@ -732,8 +819,8 @@ function updatePlayers() {
         else p.animFrame = 0;
     });
 
-    // Rebond amical si les deux joueurs se percutent en l'air
-    if (!teamMatch && players.length === 2 && checkAABB(players[0], players[1])) {
+    // Rebond amical si les deux joueurs se percutent en l'air (option « Collision entre personnages »)
+    if (!teamMatch && players.length === 2 && Math.round(S.collision) >= 1 && checkAABB(players[0], players[1])) {
         const p1 = players[0];
         const p2 = players[1];
         const push = p1.x < p2.x ? -3.5 : 3.5;
@@ -765,7 +852,17 @@ function updateEnemies() {
             e.vx *= 0.85;
             if (e.stunTimer <= 0) {
                 e.state = 'walk';
-                e.vx = e.dir * (e.angry ? 3.2 : 2.0);
+                e.vx = e.dir * walkPace(e, 2.0, 3.2);
+            }
+        }
+
+        // The red turtle hops now and then while it walks
+        if (e.type === 'tortue' && e.red && e.state === 'walk' && e.onGround) {
+            e.jumpTimer--;
+            if (e.jumpTimer <= 0) {
+                e.vy = RED_TURTLE_JUMP;
+                e.onGround = false;
+                e.jumpTimer = 55 + Math.floor(Math.random() * 70);
             }
         }
 
@@ -818,7 +915,7 @@ function updateEnemies() {
                     e.x = bPipe.dir === 1 ? topPipe.x + topPipe.w - 10 : topPipe.x - 24;
                     e.y = topPipe.y + 10;
                     e.dir = bPipe.dir;
-                    e.vx = e.dir * (e.angry ? 3.3 : 2.1);
+                    e.vx = e.dir * walkPace(e, 2.1, 3.3);
                     e.vy = 0;
                     e.bouncing = false;
                     addParticles(bPipe.x + bPipe.w / 2, bPipe.y + 20, currentLevel.pipeHighlight, 6, 2);
@@ -834,9 +931,9 @@ function updateEnemies() {
                 if (checkAABB(e, other)) {
                     addParticles(other.x + other.w / 2, other.y + other.h / 2, '#fb923c', 14, 4.5);
                     audio.kick();
-                    if (e.kickedBy) {
-                        awardPoint(e.kickedBy, '+1 COMBO !');
-                    }
+                    // The beaten monster releases a coin: no point for the combo itself
+                    addFloatingText(other.x, other.y - 12, 'COMBO !', '#fb923c');
+                    spawnCoinFromPipe();
                     enemies.splice(j, 1);
                     if (j < i) i--;
                 }
@@ -848,6 +945,17 @@ function updateEnemies() {
         for (const p of players) {
             if (p.out > 0) continue;
             if (checkAABB(p, e)) {
+                if (p.starTimer > 0) {
+                    // Invincible hero: the monster is beaten on touch and leaves a coin
+                    countFlip(p, e);
+                    audio.kick();
+                    addParticles(e.x + e.w / 2, e.y + e.h / 2, '#fde68a', 16, 5);
+                    addFloatingText(e.x, e.y - 12, 'ÉLIMINÉ !', '#fde68a');
+                    spawnCoinFromPipe();
+                    enemies.splice(i, 1);
+                    enemyRemoved = true;
+                    break;
+                }
                 if (e.state === 'stunned') {
                     // Le joueur donne un coup de pied dans l'ennemi étourdi !
                     const kickDir = (e.x + e.w / 2) >= (p.x + p.w / 2) ? 1 : -1;
@@ -858,7 +966,9 @@ function updateEnemies() {
                     e.stunTimer = KICK_FRAMES;
                     audio.kick();
                     addParticles(e.x + e.w / 2, e.y + e.h / 2, '#38bdf8', 12, 4);
-                    awardPoint(p, '+1 ÉJECTÉ !');
+                    // Beaten: a coin comes out of a top pipe, the point is on the coin
+                    addFloatingText(e.x, e.y - 12, 'ÉJECTÉ !', '#38bdf8');
+                    spawnCoinFromPipe();
                 } else if (e.state === 'sliding') {
                     // Un ennemi glissant blesse l'adversaire (mais pas celui qui vient de le lancer pendant 20 frames)
                     // In team modes a kicked monster never hurts the kicker's own team
@@ -895,6 +1005,59 @@ function updateEnemies() {
 /**
  * Mise à jour des pièces et particules
  */
+// A coin that came out of a pipe falls, bounces on the bricks and slows down on the ground
+function moveCoin(c) {
+    c.vy += GRAVITY * 0.85;
+    if (c.vy > 10) c.vy = 10;
+    c.x += c.vx;
+    if (c.x < 0) { c.x = 0; c.vx = Math.abs(c.vx); }
+    if (c.x + c.w > W) { c.x = W - c.w; c.vx = -Math.abs(c.vx); }
+    const prevY = c.y;
+    c.y += c.vy;
+    let landed = false;
+    if (c.y + c.h >= FLOOR_Y) {
+        c.y = FLOOR_Y - c.h;
+        landed = true;
+    } else if (c.vy >= 0) {
+        for (const plat of currentLevel.platforms) {
+            if (prevY + c.h <= plat.y + 12 && checkAABB(c, plat)) {
+                c.y = plat.y - c.h;
+                landed = true;
+                break;
+            }
+        }
+    }
+    if (landed) {
+        if (c.vy > 2.5) c.vy = -c.vy * 0.45;
+        else c.vy = 0;
+        c.vx *= 0.9;
+        if (Math.abs(c.vx) < 0.05) c.vx = 0;
+    }
+}
+
+// The wandering angelic star hops along the bricks like a ball
+function moveStar(s) {
+    s.vy += GRAVITY * 0.85;
+    if (s.vy > 11) s.vy = 11;
+    s.x += s.vx;
+    wrapEntity(s);
+    const prevY = s.y;
+    s.y += s.vy;
+    if (s.y + s.h >= FLOOR_Y) {
+        s.y = FLOOR_Y - s.h;
+        s.vy = -9.4;
+        return;
+    }
+    if (s.vy < 0) return;
+    for (const plat of currentLevel.platforms) {
+        if (prevY + s.h <= plat.y + 12 && checkAABB(s, plat)) {
+            s.y = plat.y - s.h;
+            s.vy = -9.4;
+            return;
+        }
+    }
+}
+
 function updateCoinsAndParticles() {
     for (let i = coins.length - 1; i >= 0; i--) {
         const c = coins[i];
@@ -904,12 +1067,36 @@ function updateCoinsAndParticles() {
             coins.splice(i, 1);
             continue;
         }
+        moveCoin(c);
         for (const p of players) {
+            if (p.out > 0) continue;
             if (checkAABB(p, c)) {
                 audio.coin();
                 addParticles(c.x + c.w / 2, c.y + c.h / 2, '#fde047', 10, 3.5);
                 awardPoint(p, '+1 PIÈCE !');
                 coins.splice(i, 1);
+                break;
+            }
+        }
+    }
+
+    for (let i = stars.length - 1; i >= 0; i--) {
+        const s = stars[i];
+        s.life--;
+        if (s.life <= 0) {
+            addParticles(s.x + s.w / 2, s.y + s.h / 2, '#fef3c7', 10, 3);
+            stars.splice(i, 1);
+            continue;
+        }
+        moveStar(s);
+        for (const p of players) {
+            if (p.out > 0) continue;
+            if (checkAABB(p, s)) {
+                p.starTimer = STAR_FRAMES;
+                audio.star();
+                addParticles(p.x + p.w / 2, p.y + p.h / 2, '#fde68a', 22, 5);
+                addFloatingText(p.x, p.y - 24, 'INVINCIBLE !', '#fde68a');
+                stars.splice(i, 1);
                 break;
             }
         }

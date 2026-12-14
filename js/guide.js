@@ -86,17 +86,17 @@ function duelSteps() {
         },
         {
             title: 'Tapez par-dessous',
-            text: 'Sautez sous la brique d\'un monstre pour le retourner (le crabe : deux coups). Touchez-le alors pour l\'éjecter : +1 point.',
+            text: 'Sautez sous la brique d\'un monstre pour le retourner (le crabe : deux coups), puis touchez-le pour l\'éjecter. Il laisse une pièce, qui sort d\'un tuyau du haut.',
             at: () => brickBox(me())
         },
         {
             title: 'Attention !',
-            text: 'Un monstre debout coûte un cœur, même si vous lui sautez dessus. Un second coup sous un monstre retourné le relève.',
+            text: 'Un monstre debout coûte un cœur, même si vous lui sautez dessus. La tortue rouge est plus rapide et saute. Un second coup sous un monstre retourné le relève.',
             at: monsterBox
         },
         {
             title: 'Pour gagner',
-            text: `Premier à ${TARGET_SCORE} point${TARGET_SCORE > 1 ? 's' : ''}, ou privez l'adversaire de ses cœurs. Une pièce, ou un monstre lancé sur lui, rapporte aussi 1 point.`,
+            text: `Premier à ${TARGET_SCORE} point${TARGET_SCORE > 1 ? 's' : ''}, ou privez l'adversaire de ses cœurs. Seule une pièce rapporte 1 point. Rare, l'étoile angélique rend invincible et élimine les monstres au toucher.`,
             at: () => canvasBox(0, 0, W, 56)
         }
     ];
@@ -170,7 +170,7 @@ function overviewSteps() {
         { title: 'Les commandes', text: keysText },
         {
             title: 'L\'astuce',
-            text: 'Sautez sous la brique d\'un monstre pour le retourner, puis touchez-le : +1 point. Debout, il vous coûte un cœur.'
+            text: 'Sautez sous la brique d\'un monstre pour le retourner, puis touchez-le : il laisse une pièce, qui sort d\'un tuyau du haut. Seule la pièce rapporte un point. Debout, un monstre vous coûte un cœur.'
         },
         {
             title: 'Et en équipe',

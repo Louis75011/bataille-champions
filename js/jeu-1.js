@@ -67,6 +67,14 @@ class RetroAudio {
         this.playTone(987.77, 987.77, 0.08, 'square', 0.1);
         setTimeout(() => this.playTone(1318.51, 1318.51, 0.22, 'square', 0.1), 75);
     }
+    // A coin or a star pops out of a pipe
+    pipe() { this.playTone(520, 1180, 0.14, 'triangle', 0.12); }
+    // Angelic star picked up: a short rising chime
+    star() {
+        [1046.5, 1318.5, 1568, 2093].forEach((n, idx) => {
+            setTimeout(() => this.playTone(n, n, 0.2, 'sine', 0.1), idx * 70);
+        });
+    }
     hurt() {
         this.playTone(300, 110, 0.25, 'sawtooth', 0.16);
         setTimeout(() => this.playTone(220, 80, 0.25, 'square', 0.14), 120);
@@ -81,7 +89,7 @@ class RetroAudio {
 
 const audio = new RetroAudio();
 // En duel en ligne, l'hôte transmet ses bruitages à l'invité
-['jump', 'bump', 'stun', 'kick', 'pow', 'coin', 'hurt', 'win'].forEach((name) => {
+['jump', 'bump', 'stun', 'kick', 'pow', 'coin', 'pipe', 'star', 'hurt', 'win'].forEach((name) => {
     const original = audio[name].bind(audio);
     audio[name] = (...args) => {
         original(...args);

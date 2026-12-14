@@ -6,7 +6,7 @@
  * - PeerJS (duel en ligne) : mis en cache à la première utilisation.
  * Pour forcer une mise à jour chez tous les joueurs, incrémenter VERSION.
  */
-const VERSION = 'v4.4';
+const VERSION = 'v4.5';
 const CACHE = `champions-${VERSION}`;
 const CACHEABLE_HOSTS = ['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'unpkg.com'];
 // Same address as the stylesheet link of index.html
@@ -80,7 +80,8 @@ self.addEventListener('fetch', (event) => {
       );
       return;
     }
-    event.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
+    // ignoreSearch: the pages ask for js/xxx.js?v=4.5, the cache keeps them without the query
+    event.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req)));
     return;
   }
 

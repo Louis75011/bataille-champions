@@ -357,6 +357,7 @@ function drawHero(p) {
     const look = heroLook(p.hero, p.skin);
     if (teamMatch) drawTeamMarker(p);
     if (lvl >= 1) drawHeroHalo(p.x + p.w / 2, p.y + p.h / 2, look, lvl);
+    drawStarAura(p, true);
 
     ctx.save();
     // Echelle autour des pieds : le heros est dessine plus grand que sa boite de collision
@@ -406,6 +407,7 @@ function drawHero(p) {
 
     // Badge joueur au-dessus de la tête
     if (teamMatch) { drawTeamBadge(p); return; }
+    drawStarAura(p, false);
     ctx.font = (k > 1.3 ? 'bold 12px' : 'bold 10px') + ' "Press Start 2P", monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = p.id === 1 ? '#38bdf8' : '#fb7185';
@@ -438,7 +440,8 @@ function drawEnemyFX(e, lvl, t) {
         ctx.restore();
         if (lvl >= 2) glowDot(cx, cy, 32, '#38bdf8', 0.4);
     } else if (lvl >= 2) {
-        const col = e.type === 'crabe' ? (e.angry ? '#ef4444' : '#f97316') : (e.type === 'sphere' ? '#a855f7' : '#22c55e');
+        const col = e.type === 'tortue' ? (e.red ? '#ef4444' : '#16a34a')
+            : (e.type === 'crabe' ? (e.angry ? '#ef4444' : '#f97316') : (e.type === 'sphere' ? '#a855f7' : '#22c55e'));
         glowDot(cx, cy, 28, col, 0.2);
     }
 }
@@ -489,6 +492,150 @@ function drawVignette(x0, y0, vw, vh) {
     ctx.fillRect(x0, y0, vw, vh);
 }
 
+// Turtle: round dome with plates and a cream belly rim. Green is the usual one, red is faster and hops.
+// Drawn around the centre of its box, facing right (the caller mirrors it and flips it when it is on its back).
+function drawTurtle(e) {
+    const red = !!e.red;
+    const shell = red ? '#b91c1c' : '#15803d';
+    const plate = red ? '#fca5a5' : '#86efac';
+    const skin = '#fde68a';
+    const inShell = e.state === 'sliding';
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#f8fafc';
+    if (!inShell) {
+        // Tail, legs and head come out of the shell
+        const leg = Math.sin(e.animTimer) * 3;
+        ctx.fillStyle = skin;
+        ctx.fillRect(-19, 2, 6, 5);
+        ctx.fillRect(-10, 8 + leg * 0.6, 7, 7);
+        ctx.fillRect(3, 8 - leg * 0.6, 7, 7);
+        ctx.beginPath();
+        ctx.arc(14, -3, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(16.5, -5, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(17, -6, 2, 2.6);
+        if (red) {
+            // Frown of the red turtle
+            ctx.strokeStyle = '#7f1d1d';
+            ctx.beginPath();
+            ctx.moveTo(12.5, -9.5);
+            ctx.lineTo(19, -7.2);
+            ctx.stroke();
+            ctx.strokeStyle = '#f8fafc';
+        }
+    }
+    // Belly rim, then the dome
+    ctx.fillStyle = '#fef3c7';
+    ctx.beginPath();
+    ctx.roundRect(-16, 2, 30, 8, 4);
+    ctx.fill();
+    ctx.fillStyle = shell;
+    ctx.beginPath();
+    ctx.moveTo(-16, 4);
+    ctx.bezierCurveTo(-16, -18, 14, -18, 14, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = plate;
+    ctx.fillRect(-4, -9, 6, 5);
+    ctx.fillRect(-12, -4, 5, 5);
+    ctx.fillRect(6, -4, 5, 5);
+    if (inShell) {
+        // Spinning shell: motion marks
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.8)';
+        ctx.beginPath();
+        ctx.moveTo(-20, -6); ctx.lineTo(-27, -6);
+        ctx.moveTo(-20, 1); ctx.lineTo(-29, 1);
+        ctx.stroke();
+    }
+}
+
+// Angelic star: a gold star with a halo ring, small wings and a soft glow (drawn even at the plainest rendering)
+function drawAngelStar(cx, cy, size, t) {
+    glowDot(cx, cy, size * 2.6 + Math.sin(t * 6) * 4, '#fde68a', 0.6);
+    glowDot(cx, cy, size * 1.2, '#ffffff', 0.55);
+    ctx.save();
+    ctx.translate(cx, cy);
+    // Wings
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    [-1, 1].forEach((sgn) => {
+        ctx.save();
+        ctx.rotate(sgn * (0.45 + Math.sin(t * 9) * 0.18));
+        ctx.beginPath();
+        ctx.ellipse(sgn * size * 0.85, -size * 0.1, size * 0.6, size * 0.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+    // Halo ring
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, -size * 0.85, size * 0.42, size * 0.13, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Star
+    ctx.rotate(Math.sin(t * 3) * 0.12);
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? size * 0.68 : size * 0.3;
+        const a = -Math.PI / 2 + i * Math.PI / 5;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#fbbf24';
+    ctx.fill();
+    ctx.strokeStyle = '#fffbeb';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    // Sparkles
+    ctx.fillStyle = '#fffbeb';
+    for (let i = 0; i < 4; i++) {
+        const a = t * 2.2 + i * Math.PI / 2;
+        const r = size * (1.15 + 0.2 * Math.sin(t * 5 + i));
+        ctx.fillRect(cx + Math.cos(a) * r - 1.5, cy + Math.sin(a) * r - 1.5, 3, 3);
+    }
+}
+
+function drawStars() {
+    const t = performance.now() / 1000;
+    stars.forEach((s) => {
+        // Blinks when it is about to leave
+        if (s.life < 180 && Math.floor(s.life / 6) % 2 === 0) return;
+        drawAngelStar(s.x + s.w / 2, s.y + s.h / 2, 17, t);
+    });
+}
+
+// Invincible hero: golden aura, halo ring and sparkles (blinking in the last two seconds)
+function drawStarAura(p, back) {
+    if (!(p.starTimer > 0)) return;
+    if (p.starTimer < 120 && Math.floor(p.starTimer / 6) % 2 === 0) return;
+    const t = performance.now() / 1000;
+    const cx = p.x + p.w / 2;
+    const cy = p.y + p.h / 2;
+    if (back) {
+        glowDot(cx, cy, 56 + Math.sin(t * 8) * 4, '#fde68a', 0.6);
+        return;
+    }
+    const k = heroScaleNow;
+    ctx.save();
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(cx, p.y + p.h - 52 * k, 11, 3.6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#fffbeb';
+    for (let i = 0; i < 4; i++) {
+        const a = t * 3 + i * Math.PI / 2;
+        ctx.fillRect(cx + Math.cos(a) * 30 - 2, cy + Math.sin(a) * 26 - 2, 4, 4);
+    }
+    ctx.restore();
+}
+
 function drawEnemies() {
     const fxLvl = DISP.gfx;
     const fxT = performance.now() / 1000;
@@ -520,6 +667,8 @@ function drawEnemies() {
                 ctx.fillRect(-10, 10 + leg, 6, 6);
                 ctx.fillRect(4, 10 - leg, 6, 6);
             }
+        } else if (e.type === 'tortue') {
+            drawTurtle(e);
         } else if (e.type === 'crabe') {
             // Crabe blindé (devient rouge vif quand furieux)
             ctx.fillStyle = e.angry ? '#ef4444' : '#f97316';
@@ -553,8 +702,11 @@ function drawEnemies() {
 }
 
 function drawCoinsAndFX() {
+    drawStars();
     // Pièces
     coins.forEach((c) => {
+        // A coin about to vanish blinks
+        if (c.life !== undefined && c.life < 120 && Math.floor(c.life / 6) % 2 === 0) return;
         const offsetY = Math.sin(c.bob) * 3;
         if (DISP.gfx >= 1) glowDot(c.x + c.w / 2, c.y + c.h / 2 + offsetY, DISP.gfx >= 2 ? 28 : 18, '#fbbf24', 0.4);
         ctx.fillStyle = '#fbbf24';
@@ -632,6 +784,23 @@ function drawHUD() {
     const hearts2 = heartsStr(p2.hearts);
     ctx.fillStyle = '#fb7185';
     ctx.fillText(hearts2, W - 175, 44);
+
+    // Angelic star: time left, for each invincible player
+    players.forEach((p, i) => {
+        if (!(p.starTimer > 0)) return;
+        const left = p.starTimer / STAR_FRAMES;
+        const barW = 130;
+        const right = i === 1;
+        const x = right ? W - 100 - barW : 100;
+        ctx.textAlign = right ? 'right' : 'left';
+        ctx.font = 'bold 11px "Press Start 2P", monospace';
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText(`ÉTOILE ${Math.ceil(p.starTimer / 60)} s`, right ? W - 100 : 100, 76);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(x - 1, 82, barW + 2, 9);
+        ctx.fillStyle = p.starTimer < 120 ? '#f87171' : '#fbbf24';
+        ctx.fillRect(x, 83, barW * left, 7);
+    });
 }
 
 /**
@@ -758,12 +927,15 @@ function stepSim() {
     frameCount++;
     trackRecordRound();
 
-    // Apparition périodique des ennemis et pièces (selon les réglages) ; fewer monsters and no coin in team modes
+    // Apparition périodique des ennemis (selon les réglages) ; fewer monsters in team modes.
+    // Coins no longer appear by themselves: a beaten monster releases one (spawnCoinFromPipe).
     if (frameCount % Math.max(30, Math.round(currentLevel.spawnInterval * (teamMatch ? 2 : 1) / S.spawnRate)) === 0) {
         spawnEnemy();
     }
-    if (!teamMatch && frameCount % Math.max(60, Math.round(420 / S.coinRate)) === 0) {
-        spawnCoin();
+    // The angelic star is rare: a draw every 5 seconds after the first 20 seconds, never twice at once
+    if (!teamMatch && S.starRate > 0 && frameCount > 1200 && frameCount % 300 === 0 && !stars.length
+        && !players.some((p) => p.starTimer > 0) && Math.random() < 0.13 * S.starRate) {
+        spawnStar();
     }
 
     updatePlayers();

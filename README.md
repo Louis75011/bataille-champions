@@ -11,13 +11,17 @@ Frappez le dessous des plateformes pour renverser les monstres, puis poussez-les
 - Sept héros aux aptitudes distinctes : Chevalier d'Azur (équilibré), Éclaireur Carmin (vitesse et saut), Golem d'Ocre (onde de choc élargie), Mage de Jade (agile), Funambule Violet (saut géant, frappe précise), Le Gardien (solide), Archer Sylvestre (précis).
 - Huit coloris au choix pour chaque héros (Origine, Or, Argent, Rubis, Émeraude, Saphir, Améthyste, Onyx), dans un second temps, à la manière des frères de couleur d'antan. Deux joueurs au même héros et au même coloris : le second change automatiquement.
 - Six arènes : Égouts classiques, Bastion glacé (inertie), Forge souterraine (rythme effréné), Station orbitale (gravité réduite), Canopée sauvage (escalier vertical), Citadelle des sables (étages serrés) ; choix de l'arène, ou « Au hasard ». Le **fond** (couleurs du décor) se choisit indépendamment de la disposition : d'origine, celui d'une autre arène, ou au hasard.
-- Trois types d'ennemis, un bloc POW, des pièces bonus, des combos.
+- Quatre types d'ennemis (dont la **tortue**, verte, parfois rouge : la rouge est plus rapide et saute), un bloc POW, des combos.
+- **Seule la pièce rapporte un point** : un monstre vaincu ne donne rien, mais une pièce sort alors d'un des deux tuyaux du haut, au hasard, et il faut aller la prendre avant qu'elle ne disparaisse. Les pièces ne tombent plus d'elles-mêmes (le curseur de fréquence des pièces a disparu des réglages). Faire perdre un cœur à l'adversaire ne rapporte plus de point non plus (il perd seulement son cœur).
+- **Étoile angélique** : un objet rare (en moyenne une par minute, réglable ou désactivable par le curseur « Étoile angélique (rareté) ») qui sort d'un tuyau et se balade en rebondissant. La prendre rend invincible pendant 8 secondes (durée affichée dans le bandeau du haut et par un halo autour du héros, qui clignote pendant les deux dernières secondes) et tue les monstres au toucher, chacun laissant sa pièce. Le bot la cherche aussi.
+- **Collision entre personnages** : case « Collision entre personnages » dans les réglages et dans le menu Pause (mémorisée). Désactivée, les héros se traversent : plus de rebond quand ils se percutent en duel, plus de poussée entre adversaires dans les modes en équipe.
+- Les pièces, les tortues et l'étoile concernent le duel (contre l'IA, à deux, en ligne) ; Défense de zone et Capture du drapeau gardent leur propre décompte.
 - Bruitages synthétisés en direct (Web Audio API), sans aucun fichier audio.
 - Contrôles tactiles sur téléphone, en portrait comme en paysage.
 - **Affichage** réglable (propre à chaque appareil) : arène entière (par défaut), vue rapprochée ×1,5, très proche ×2, ou **écran partagé** en duel local. Touche `V` pour changer de vue, touche `F` (ou bouton) pour le plein écran.
 - **Rendu graphique** à trois niveaux (propre à chaque appareil, touche `G` ou bouton « Rendu ») : **Années 90** (sobre, le rendu d'origine), **Poussé** (halos, accessoires des héros comme la baguette lumineuse du Mage de Jade, étoiles des monstres étourdis, traînées de glisse) et **Flamboyant** (cheveux de flamme de l'Éclaireur Carmin, étincelles, décor animé propre à chaque arène, vignettage). Ce n'est pas de la 3D : le même jeu en deux dimensions, plus ou moins paré.
 - **Intro** au démarrage (deux signatures animées), qui se passe d'une touche, d'un clic, d'un toucher ou d'un bouton de manette, et se désactive dans le menu (case « Afficher l'intro au démarrage »).
-- **Manettes** (Gamepad API) : première manette = joueur 1, seconde = joueur 2, côte à côte sur le même écran. Croix ou stick pour se déplacer, A/B/X/Y pour sauter, Start pour la pause. Dans les menus, la croix (ou le stick) déplace la sélection et A valide (A lance ou relance la partie) ; au clavier, les flèches et Entrée font de même.
+- **Manettes** (Gamepad API) : première manette = joueur 1, seconde = joueur 2, côte à côte sur le même écran. Croix ou stick pour se déplacer, A/B/X/Y pour sauter, Start pour la pause. Dans les menus, la croix (ou le stick) de n'importe quelle manette branchée déplace la sélection et A valide, donc les deux joueurs peuvent choisir leur héros chacun avec sa manette (A lance ou relance la partie) ; au clavier, les flèches et Entrée font de même.
 
 ## Comment jouer
 
@@ -55,7 +59,7 @@ Menu pause, entrée **Sauvegarde** : un code à copier pour emporter records, r�
 
 `Échap`, `Start` à la manette ou le bouton pause en haut à gauche ouvrent le menu commun de la salle de jeux : reprendre, comment jouer, volume des bruitages (le jeu n'a pas de musique), difficulté, plein écran, records, sauvegarde, commandes, retour au titre, salle de jeux. La partie est entièrement figée pendant ce temps.
 
-- La **difficulté** (Facile, Normal, Difficile) est le même réglage que le curseur « Difficulté (IA) » du menu principal : elle concerne le duel contre l'IA et l'IA des modes en équipe. Dans le duel : **Facile** hésite (une décision toutes les 10 images) ; **Normal** esquive les monstres qui viennent vers lui, prend les pièces à sa portée et vise le monstre étourdi le plus proche ; **Difficile** décide à chaque image, prend aussi les pièces en hauteur, renverse de préférence les monstres dont le coup partira vers le joueur et déclenche le bloc POW quand deux monstres marchent au sol.
+- La **difficulté** (Facile, Normal, Difficile) est le même réglage que le curseur « Difficulté (IA) » du menu principal : elle concerne le duel contre l'IA et l'IA des modes en équipe. Dans le duel : **Facile** hésite (une décision toutes les 10 images) ; **Normal** esquive les monstres qui viennent vers lui, va chercher les pièces (y compris sur une autre plateforme, en suivant les trajets appris des modes en équipe) et vise le monstre étourdi le plus proche ; **Difficile** décide à chaque image, prend aussi les pièces en hauteur, renverse de préférence les monstres dont le coup partira vers le joueur et déclenche le bloc POW quand deux monstres marchent au sol.
 - Le bouton « Son » coupe tout ; son état et le volume sont mémorisés.
 - **En ligne** : la pause de l'hôte fige la partie des deux côtés. L'invité peut ouvrir le menu, mais la partie continue.
 - Quitter une manche en cours (bouton « Menu Principal », retour au titre, salle de jeux) demande confirmation : une manche n'est pas sauvegardée.
@@ -63,7 +67,7 @@ Menu pause, entrée **Sauvegarde** : un code à copier pour emporter records, r�
 
 ## Réglages de la partie
 
-Le menu propose d'abord des **réglages rapides** (préréglages et six curseurs : vitesse du jeu, vitesse des personnages, puissance de saut, vies, points pour gagner, difficulté de l'IA), puis, dans « Réglages avancés », tous les curseurs : **vitesse du jeu** (de ×0,8 à ×2,5, ×1 étant le rythme d'origine), vitesse des personnages, puissance de saut, gravité, vitesse et nombre des monstres, fréquence des monstres et des pièces, durée de vie des pièces, nombre de vies, points pour gagner, durée d'étourdissement, charges du bloc POW, invulnérabilité après blessure, difficulté de l'IA. Quatre préréglages : **Arcade d'antan** (déplacement et saut plus lourds, pièces rares, jeu plus posé ; c'est le standard au premier lancement, proche du jeu d'origine), **Détente**, **Classique** et **Réflexe**. Les réglages sont mémorisés dans le navigateur ; en duel en ligne, ceux de l'hôte s'appliquent aux deux joueurs.
+Le menu propose d'abord des **réglages rapides** (préréglages et six curseurs : vitesse du jeu, vitesse des personnages, puissance de saut, vies, points pour gagner, difficulté de l'IA), puis, dans « Réglages avancés », tous les curseurs : **vitesse du jeu** (de ×0,8 à ×2,5, ×1 étant le rythme d'origine), vitesse des personnages, puissance de saut, gravité, vitesse et nombre des monstres, fréquence des monstres, rareté de l'étoile angélique, durée de vie des pièces, collision entre personnages, nombre de vies, points pour gagner, durée d'étourdissement, charges du bloc POW, invulnérabilité après blessure, difficulté de l'IA. Quatre préréglages : **Arcade d'antan** (déplacement et saut plus lourds, jeu plus posé ; c'est le standard au premier lancement, proche du jeu d'origine), **Détente**, **Classique** et **Réflexe**. Les réglages sont mémorisés dans le navigateur ; en duel en ligne, ceux de l'hôte s'appliquent aux deux joueurs.
 
 ## Duel en ligne
 
@@ -124,6 +128,7 @@ js/equipes_ia.js        IA des modes en équipe (déplacements entre plateformes
 js/equipes.js           Défense de zone et Capture du drapeau
 css/tailwind.css        feuille Tailwind compilée (ne pas modifier à la main)
 outils/construire-css.sh  recompile css/tailwind.css après l'ajout de classes Tailwind (Node requis)
+outils/controle.mjs     contrôle de bout en bout sans son (Playwright, navigateur invisible : `node outils/controle.mjs [dossier_de_captures]`) : points sur la pièce seule, tuyaux, tortues, étoile, option de collision, deux manettes simulées, bouton pause et Start, duel en ligne (codage de l'état), rendu à tous les niveaux, parties complètes IA contre IA
 outils/verifier_acces.js  contrôle que toutes les plateformes de chaque arène sont atteignables par chaque héros (à lancer après tout changement d'arène ou de héros)
 manifest.webmanifest    métadonnées d'installation
 sw.js                   service worker (mode hors ligne)
@@ -141,7 +146,7 @@ Le dépôt est relié à Vercel : chaque `git push` sur `main` met le jeu en lig
 
 La version est affichée en bas du menu (pied de page) : elle permet de vérifier d'un coup d'œil que l'appareil joue bien la dernière mise en ligne.
 
-Après une modification de `index.html`, des scripts ou du CSS, incrémenter `VERSION` dans `sw.js` pour que les joueurs ayant installé l'application reçoivent la nouvelle version.
+Après une modification de `index.html`, des scripts ou du CSS, incrémenter `VERSION` dans `sw.js` et le `?v=` des fichiers de `index.html` (version 4.5 du 14 décembre 2026) pour que les joueurs ayant installé l'application reçoivent la nouvelle version ; le service worker ignore la chaîne `?v=` pour trouver ses fichiers en cache.
 ## Pistes d'évolution
 
 - Niveaux plus longs que l'écran (la caméra et l'écran partagé sont prêts à les accueillir)

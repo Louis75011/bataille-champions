@@ -42,6 +42,18 @@ const salleOptions = {
             syncCfg();
         }
     },
+    // Yes/no line of the pause menu, same setting as the title screen (the online guest follows the host)
+    toggles: [{
+        label: 'Collision entre personnages',
+        get: () => Math.round(S.collision) >= 1,
+        set: (on) => {
+            if (onlineRole === 'guest') return;
+            S.collision = on ? 1 : 0;
+            saveSettings();
+            renderSettingsUI();
+            syncCfg();
+        }
+    }],
     controls: [
         ['Joueur 1 : bouger', 'Q ou A, D', 'Manette 1 : croix ou stick'],
         ['Joueur 1 : sauter', 'Z, W ou Espace', 'A, B, X, Y ou croix haut'],

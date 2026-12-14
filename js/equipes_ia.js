@@ -194,6 +194,70 @@ function findAttack(p, foe, from) {
     return null;
 }
 
+/* ----- Duel bot: travel along the learned routes ----- */
+// Input of a jump route that is under way (null when there is none, or when it has just ended)
+function duelScript(p) {
+    const b = p.brain;
+    if (!b || !b.script) return null;
+    if (!p.onGround) b.air = true;
+    const done = b.f >= NAV_MAX_FRAMES || (p.onGround && (b.air || surfaceUnder(p, p.nav.surfaces) !== b.from));
+    if (done) { b.script = null; return null; }
+    const input = dirInput(scriptDir(b.script, b.f, b.air), false);
+    b.f++;
+    return input;
+}
+// Every surface of an arena, reachable or not (a coin can lie on a brick that is hard to reach)
+const navAll = (nav) => nav.all || (nav.all = new Set(nav.surfaces.map((s, i) => i)));
+// One step toward a point {x: centre, y: feet} lying on another brick: walk to a take-off position, jump, land, repeat.
+// Returns null when no route is known (the caller then falls back to its simple behaviour).
+function duelTravel(p, point) {
+    if (!p.nav || p.navHero !== p.hero) {
+        p.nav = navFor(p.hero);
+        p.navHero = p.hero;
+        p.brain = newBrain();
+    }
+    const b = p.brain;
+    const surfaces = p.nav.surfaces;
+    const skill = AI_SKILL[Math.round(S.aiLevel)] || AI_SKILL[2];
+    b.point = point;
+    const running = duelScript(p);
+    if (running) return running;
+    if (!p.onGround) {
+        const d = gapTo(p, point.x, 0);
+        return Math.abs(d) > 12 ? dirInput(d < 0 ? -1 : 1) : noInput();
+    }
+    const here = surfaceUnder(p, surfaces);
+    if (here < 0) return null;
+    const target = surfaceBelow(surfaces, point.x, point.y, navAll(p.nav));
+    if (target === here) return walkTo(p, point.x, here, skill);
+    const hop = nextHop(p.nav, here, target);
+    if (hop < 0) return null;
+    // Safety net: stuck for a while at a take-off position that does not work, try a random jump
+    if (Math.abs(p.x - b.stillX) > 30 || Math.abs(p.y - b.stillY) > 30) {
+        b.stillX = p.x;
+        b.stillY = p.y;
+        b.stillFrames = 0;
+    } else if (++b.stillFrames > 45) {
+        b.stillFrames = 0;
+        const jumps = NAV_SCRIPTS.filter((s) => s.jump && s.d1);
+        return startScript(p, jumps[Math.floor(Math.random() * jumps.length)], here);
+    }
+    if (--b.plan <= 0) {
+        b.plan = skill.plan;
+        const script = findHop(p, here, hop);
+        if (script) return startScript(p, script, here);
+    }
+    const spots = p.nav.edges[here][hop];
+    const key = here + '>' + hop;
+    if (b.hop !== key || ++b.hopFrames > 150) {
+        const sorted = spots.slice().sort((a, c) => Math.abs(gapTo(p, a + 16, here)) - Math.abs(gapTo(p, c + 16, here)));
+        b.takeoff = b.hop !== key ? sorted[0] : spots[Math.floor(Math.random() * spots.length)];
+        b.hop = key;
+        b.hopFrames = 0;
+    }
+    return walkTo(p, b.takeoff + 16, here, skill);
+}
+
 /* ----- What to do ----- */
 const feetOf = (p) => p.y + p.h;
 const spread = (a, b) => {

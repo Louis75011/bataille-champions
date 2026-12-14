@@ -8,8 +8,11 @@ const DEFAULT_SETTINGS = {
     gameSpeed: 1, playerSpeed: 1, jumpPower: 1, gravity: 1,
     monsterSpeed: 1, monsterMax: 1, spawnRate: 1,
     coinRate: 1, coinLife: 1,
+    starRate: 1, collision: 1,
     hearts: 3, target: 5, stun: 5.5, pow: 3, invuln: 2, aiLevel: 2
 };
+// Coins only come out of a pipe when a monster is beaten (coinRate is kept for old saves, no longer used)
+// collision: 1 = the fighters bump into each other, 0 = they pass through each other (not part of the presets)
 const PRESETS = {
     detente: {
         gameSpeed: 0.9, playerSpeed: 1, jumpPower: 1.05, gravity: 0.9,
@@ -39,8 +42,9 @@ const SETTING_DEFS = [
     { key: 'monsterSpeed', label: 'Vitesse des monstres', min: 0.5, max: 2, step: 0.05, kind: 'x' },
     { key: 'monsterMax', label: 'Nombre de monstres', min: 0.4, max: 2, step: 0.05, kind: 'x' },
     { key: 'spawnRate', label: 'Fréquence des monstres', min: 0.5, max: 2.5, step: 0.05, kind: 'x' },
-    { key: 'coinRate', label: 'Fréquence des pièces', min: 0.3, max: 4, step: 0.1, kind: 'x' },
     { key: 'coinLife', label: 'Durée de vie des pièces', min: 0.4, max: 3, step: 0.1, kind: 'x' },
+    { key: 'starRate', label: 'Étoile angélique (rareté)', min: 0, max: 3, step: 0.5, kind: 'star' },
+    { key: 'collision', label: 'Collision entre personnages', min: 0, max: 1, step: 1, kind: 'bool' },
     { key: 'hearts', label: 'Vies (cœurs)', min: 1, max: 9, step: 1, kind: 'int' },
     { key: 'target', label: 'Points pour gagner', min: 1, max: 20, step: 1, kind: 'int' },
     { key: 'stun', label: 'Étourdissement des monstres', min: 2, max: 10, step: 0.5, kind: 's' },
@@ -106,6 +110,8 @@ function saveDisplay() {
 let DISP = loadDisplay();
 
 function fmtSetting(d, v) {
+    if (d.kind === 'bool') return Math.round(v) >= 1 ? 'Oui' : 'Non';
+    if (d.kind === 'star') return v <= 0 ? 'Jamais' : (v < 1 ? 'Plus rare' : (v === 1 ? 'Rare' : 'Plus fréquente'));
     if (d.kind === 'x') return '×' + (Math.round(v * 100) / 100);
     if (d.kind === 's') return (Math.round(v * 10) / 10) + ' s';
     if (d.kind === 'ai') return ['', 'Facile', 'Normal', 'Difficile'][Math.round(v)];
@@ -300,7 +306,7 @@ function renderSetupUI() {
     if (host) syncCfg();
 }
 
-const QUICK_KEYS = ['gameSpeed', 'playerSpeed', 'jumpPower', 'hearts', 'target', 'aiLevel'];
+const QUICK_KEYS = ['gameSpeed', 'playerSpeed', 'jumpPower', 'hearts', 'target', 'aiLevel', 'collision'];
 const sliderReg = {};
 
 function buildSlider(d, container, locked) {
@@ -310,18 +316,22 @@ function buildSlider(d, container, locked) {
     const valueEl = wrap.querySelector('span.font-bold');
     valueEl.textContent = fmtSetting(d, S[d.key]);
     const input = document.createElement('input');
-    input.type = 'range';
+    const isBool = d.kind === 'bool';
+    // A yes/no setting is a checkbox: Enter and A (gamepad) toggle it in the menus
+    input.type = isBool ? 'checkbox' : 'range';
+    if (isBool) input.checked = Math.round(S[d.key]) >= 1;
     input.min = d.min;
     input.max = d.max;
     input.step = d.step;
     input.value = S[d.key];
     input.disabled = locked;
-    input.className = 'w-full accent-amber-400';
-    input.oninput = () => {
-        S[d.key] = parseFloat(input.value);
+    input.className = isBool ? 'accent-amber-400 cursor-pointer' : 'w-full accent-amber-400';
+    if (isBool) { input.style.width = '20px'; input.style.height = '20px'; }
+    const onChange = () => {
+        S[d.key] = isBool ? (input.checked ? 1 : 0) : parseFloat(input.value);
         // Les deux listes (rapide et avancée) restent synchronisées sans être reconstruites
         (sliderReg[d.key] || []).forEach((r) => {
-            if (r.input !== input) r.input.value = S[d.key];
+            if (r.input !== input) { r.input.value = S[d.key]; r.input.checked = Math.round(S[d.key]) >= 1; }
             r.valueEl.textContent = fmtSetting(d, S[d.key]);
         });
         saveSettings();
@@ -329,6 +339,8 @@ function buildSlider(d, container, locked) {
         markPresets();
         syncCfg();
     };
+    input.oninput = onChange;
+    if (isBool) input.onchange = onChange;
     (sliderReg[d.key] = sliderReg[d.key] || []).push({ input, valueEl });
     wrap.appendChild(input);
     container.appendChild(wrap);
@@ -337,7 +349,8 @@ function buildSlider(d, container, locked) {
 function markPresets() {
     document.querySelectorAll('.preset-btn').forEach((b) => {
         const P = sanitizeSettings(PRESETS[b.dataset.preset]);
-        const same = SETTING_DEFS.every((d) => Math.abs(P[d.key] - S[d.key]) < 1e-6);
+        // The collision choice is a personal option: no preset sets it
+        const same = SETTING_DEFS.every((d) => d.key === 'collision' || Math.abs(P[d.key] - S[d.key]) < 1e-6);
         b.style.boxShadow = same ? '0 0 0 2px #fbbf24' : '';
     });
 }
@@ -356,7 +369,7 @@ function renderSettingsUI() {
         b.classList.toggle('opacity-50', locked);
         b.onclick = () => {
             if (onlineRole === 'guest') return;
-            S = sanitizeSettings(PRESETS[b.dataset.preset]);
+            S = sanitizeSettings({ ...PRESETS[b.dataset.preset], collision: S.collision });
             saveSettings();
             renderSettingsUI();
             updateTargetLabel();

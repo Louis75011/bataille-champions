@@ -251,6 +251,7 @@ function startTeamMatch() {
     powBlock = { x: W / 2 - 26, y: 420, w: 52, h: 34, charges: S.pow > 0 ? 1 : 0, bumpTimer: 0, solid: S.pow > 0 };
     enemies = [];
     coins = [];
+    stars = [];
     particles = [];
     floatingTexts = [];
     brickBumps = [];
@@ -397,7 +398,8 @@ function teamContacts() {
             else if (stomps(b, a)) { knockOut(a); b.vy = -8.5; }
             else if (a.dazeTimer > 0 && !(b.dazeTimer > 0)) knockOut(a);
             else if (b.dazeTimer > 0 && !(a.dazeTimer > 0)) knockOut(b);
-            else {
+            else if (Math.round(S.collision) >= 1) {
+                // Option « Collision entre personnages » : sans elle, les adversaires se traversent
                 const push = a.x < b.x ? -3 : 3;
                 a.vx = push;
                 b.vx = -push;
