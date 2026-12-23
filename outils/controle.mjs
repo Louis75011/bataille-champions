@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Controle de Bataille des Champions (version 5.0) dans un Chromium invisible et sans son (Playwright).
+ * Controle de Bataille des Champions (version lue dans jeu.json) dans un Chromium invisible et sans son (Playwright).
  * Verifie : points uniquement sur la piece (sortie d'un tuyau du haut tire au hasard), tortue verte et rouge,
  * etoile angelique (invincibilite, duree, mort des monstres au toucher), option de collision (reglages et menu Pause),
  * deux manettes dans les menus et en partie, intro une seule fois, bouton pause non recouvert, duel en ligne (codage),
@@ -13,6 +13,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+const VERSION = JSON.parse(fs.readFileSync(new URL('../jeu.json', import.meta.url), 'utf8')).version;
 const require = createRequire('/home/louisrouanet/outils/arx-playwright/package.json');
 const { chromium } = require('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -100,9 +101,9 @@ console.log('Chargement, version, intro');
   check(await second.page.evaluate(() => introActive === false), "un bouton de la seconde manette passe l'intro");
   await second.ctx.close();
   const text = await page.evaluate(() => document.getElementById('version').textContent);
-  check(/5\.0/.test(text), 'version affichee : ' + text);
+  check(text.includes(VERSION), 'version affichee : ' + text);
   const srcs = await page.evaluate(() => Array.from(document.scripts).map((s) => s.getAttribute('src')).filter((s) => s && s.startsWith('js/')));
-  check(srcs.length >= 10 && srcs.every((s) => s.includes('?v=5.0')), 'tous les scripts portent ?v=5.0');
+  check(srcs.length >= 10 && srcs.every((s) => s.includes('?v=' + VERSION)), 'tous les scripts portent ?v=' + VERSION);
   await ctx.close();
 }
 

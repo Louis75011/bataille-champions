@@ -23,8 +23,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Champions">
-    <link rel="stylesheet" href="css/tailwind.css?v=5.0">
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;800&family=Caveat:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/tailwind.css?v=5.1.0">
+    <link rel="stylesheet" href="polices/polices.css">
     <style>
         body {
             background-color: #0b0f19;
@@ -407,6 +407,7 @@
                     <h2 id="victory-title" class="font-arcade text-xl sm:text-3xl text-white mb-2 leading-relaxed">VICTOIRE DU JOUEUR 1 !</h2>
                     <p id="victory-subtitle" class="text-sm text-slate-300 mb-6 max-w-md">Score final : 5 à 2</p>
                     <p id="victory-record" role="status"></p>
+                    <p class="text-xs text-amber-300 mb-3"><em>Fortes fortuna adiuvat</em> : la fortune sourit aux audacieux.</p>
                     <div class="flex flex-wrap justify-center gap-3">
                         <button id="btn-next-arena" class="btn-retro px-5 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm">
                             Arène Suivante ➔
@@ -445,19 +446,19 @@
 
     </main>
 
-    <footer id="version" class="text-[10px] text-slate-600 mt-2">Bataille des Champions - version 5.0 (14 décembre 2026)</footer>
+    <footer id="version" class="text-[10px] text-slate-600 mt-2">Bataille des Champions - version 5.1.0 (23 décembre 2026)</footer>
 
-    <script src="js/socle.js?v=5.0"></script>
-    <script src="js/jeu-1.js?v=5.0"></script>
-    <script src="js/jeu-2.js?v=5.0"></script>
-    <script src="js/jeu-3.js?v=5.0"></script>
-    <script src="js/jeu-4.js?v=5.0"></script>
-    <script src="js/jeu-5.js?v=5.0"></script>
-    <script src="js/records.js?v=5.0"></script>
-    <script src="js/equipes_ia.js?v=5.0"></script>
-    <script src="js/equipes.js?v=5.0"></script>
-    <script src="js/guide.js?v=5.0"></script>
-    <script src="js/jeu-6.js?v=5.0"></script>
+    <script src="js/socle.js?v=5.1.0"></script>
+    <script src="js/jeu-1.js?v=5.1.0"></script>
+    <script src="js/jeu-2.js?v=5.1.0"></script>
+    <script src="js/jeu-3.js?v=5.1.0"></script>
+    <script src="js/jeu-4.js?v=5.1.0"></script>
+    <script src="js/jeu-5.js?v=5.1.0"></script>
+    <script src="js/records.js?v=5.1.0"></script>
+    <script src="js/equipes_ia.js?v=5.1.0"></script>
+    <script src="js/equipes.js?v=5.1.0"></script>
+    <script src="js/guide.js?v=5.1.0"></script>
+    <script src="js/jeu-6.js?v=5.1.0"></script>
     <script>
         // Enregistrement du service worker (jeu installable et utilisable hors ligne)
         if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

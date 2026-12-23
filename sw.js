@@ -1,16 +1,12 @@
 /*
  * Service worker de Bataille des Champions.
  * - Coquille locale : mise en cache à l'installation, servie d'abord depuis le cache.
- * - Polices Google : mises en cache dès l'installation (au mieux), puis rafraîchies en arrière-plan.
- * - Tailwind CDN : mis en cache à la première visite contrôlée par ce service worker.
  * - PeerJS (duel en ligne) : mis en cache à la première utilisation.
  * Pour forcer une mise à jour chez tous les joueurs, incrémenter VERSION.
  */
-const VERSION = 'v5.0';
+const VERSION = 'v5.1.0';
 const CACHE = `champions-${VERSION}`;
-const CACHEABLE_HOSTS = ['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'unpkg.com'];
-// Same address as the stylesheet link of index.html
-const FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;800&family=Caveat:wght@700&display=swap';
+const CACHEABLE_HOSTS = ['unpkg.com'];
 const SHELL = [
   './',
   'index.html',
@@ -26,28 +22,15 @@ const SHELL = [
   'js/equipes_ia.js',
   'js/equipes.js',
   'js/guide.js',
+  'polices/polices.css', 'polices/press-start-2p-400.woff2', 'polices/inter-400.woff2', 'polices/inter-600.woff2', 'polices/inter-800.woff2', 'polices/caveat-700.woff2',
   'manifest.webmanifest',
   'icons/icon.svg'
 ];
 
-// Fonts are a bonus: a failure here must not block the installation.
-async function precacheFonts(cache) {
-  try {
-    const res = await fetch(FONTS_CSS);
-    if (!res.ok) return;
-    await cache.put(FONTS_CSS, res.clone());
-    const css = await res.text();
-    // Only the Latin subsets are needed for French
-    const blocks = css.split('/* ').filter((b) => b.startsWith('latin */') || b.startsWith('latin-ext */'));
-    const urls = new Set(blocks.flatMap((b) => Array.from(b.matchAll(/url\((https:[^)]+)\)/g), (m) => m[1])));
-    await Promise.all(Array.from(urls, (u) => cache.add(u).catch(() => {})));
-  } catch (e) { /* offline or blocked */ }
-}
-
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(SHELL).then(() => precacheFonts(cache)))
+      .then((cache) => cache.addAll(SHELL))
       .then(() => self.skipWaiting())
   );
 });
@@ -85,7 +68,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Ressources externes : seules les bibliothèques et polices sont mises en cache.
+  // Ressources externes : seule la bibliothèque du duel en ligne est mise en cache.
   // Le courtier du duel en ligne (identifiants, signalisation) ne doit jamais l'être.
   if (!CACHEABLE_HOSTS.includes(url.hostname)) return;
   event.respondWith(

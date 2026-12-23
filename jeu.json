@@ -1,0 +1,16 @@
+{
+  "depot": "bataille-champions",
+  "titre": "Bataille des Champions",
+  "simili": "Simili du mode Bataille de Super Mario, sur Super Nintendo",
+  "url": "https://bataille-champions.vercel.app",
+  "version": "5.1.0",
+  "versionDans": [
+    "index.html",
+    "sw.js"
+  ],
+  "communs": [
+    "js/socle.js"
+  ],
+  "compilation": false,
+  "devise": "Fortes fortuna adiuvat"
+}

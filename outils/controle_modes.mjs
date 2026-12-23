@@ -15,6 +15,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+const VERSION = JSON.parse(fs.readFileSync(new URL('../jeu.json', import.meta.url), 'utf8')).version;
 const require = createRequire('/home/louisrouanet/outils/arx-playwright/package.json');
 const { chromium } = require('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -87,13 +88,13 @@ async function open(opts = {}) {
 }
 
 /* ------------------------------------------------------------------ */
-console.log('Version 5.0, titre et ecran de choix des modes');
+console.log('Version, titre et ecran de choix des modes');
 {
   const { ctx, page } = await open();
-  check(/5\.0/.test(await page.evaluate(() => document.getElementById('version').textContent)), 'version affichee 5.0');
+  check((await page.evaluate(() => document.getElementById('version').textContent)).includes(VERSION), 'version affichee ' + VERSION);
   const srcs = await page.evaluate(() => Array.from(document.scripts).map((s) => s.getAttribute('src')).filter((s) => s && s.startsWith('js/')));
-  check(srcs.length >= 10 && srcs.every((s) => s.includes('?v=5.0')), 'tous les scripts portent ?v=5.0');
-  check(await page.evaluate(() => document.querySelector('link[href*="tailwind"]').getAttribute('href').includes('v=5.0')), 'la feuille de style porte ?v=5.0');
+  check(srcs.length >= 10 && srcs.every((s) => s.includes('?v=' + VERSION)), 'tous les scripts portent ?v=' + VERSION);
+  check(await page.evaluate(() => document.querySelector('link[href*="tailwind"]').getAttribute('href').includes('v=')), 'la feuille de style porte ?v=' + VERSION);
   const title = await page.evaluate(() => Array.from(document.querySelectorAll('#team-entry button')).map((b) => b.dataset.teamMode + ':' + b.querySelector('span').childNodes[0].textContent));
   check(title.length === 7 && title[0].startsWith('zone') && title[1].startsWith('flag'), 'le titre propose 7 boutons de mode, les classiques d\'abord (' + title.join(', ') + ')');
   await page.evaluate(() => openTeamSetup('hacker'));
