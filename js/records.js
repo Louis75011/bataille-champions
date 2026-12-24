@@ -31,7 +31,7 @@ function announceRecords(news) {
 
 // Classic duel, local only (an online duel is not recorded)
 function recordDuel(winner) {
-    if (onlineRole) return;
+    if (onlineRole || cupMatch) return;
     const news = [];
     const flips = Math.max(0, ...players.filter((p) => !p.isAI).map((p) => p.flips || 0));
     if (flips > 0 && Salle.best('monstres', flips)) news.push(`${flips} monstre${flips > 1 ? 's' : ''} renversé${flips > 1 ? 's' : ''}`);
@@ -93,6 +93,8 @@ function recordRows() {
         ['Zone : plus belle victoire', best('zone')],
         ['Drapeau contre l\'IA (victoires-défaites)', tally('flag')],
         ['Drapeau : plus belle victoire', best('flag')],
+        ['Tournois remportés (F / N / D)', byLevel((n) => Salle.stat(`tournoi_v_${n}`) || '-')],
+        ['Aventure : étapes franchies', `${Salle.stat('aventure') || 0} sur ${ADV_STAGES.length}`],
         // The five modes of version 5.0, one line each
         ...Object.keys(TEAM_MODES).filter((id) => !CLASSIC_MODES.includes(id))
             .map((id) => [`${TEAM_MODES[id].name} contre l'IA (victoires-défaites)`, tally(id)])

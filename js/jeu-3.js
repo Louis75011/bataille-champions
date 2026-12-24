@@ -124,6 +124,8 @@ function startMatch() {
     if (onlineRole === 'guest') return;
     audio.init();
     teamMatch = null;
+    cupMatch = null;
+    quest = null;
     resetRecordRound();
     currentLevelIndex = selectedLevelIndex < 0 ? Math.floor(Math.random() * LEVELS.length) : selectedLevelIndex;
     const themeIdx = selectedThemeIndex === -2 ? Math.floor(Math.random() * LEVELS.length) : selectedThemeIndex;
@@ -164,6 +166,7 @@ function startMatch() {
     accMs = 0;
     gameState = 'playing';
     ['btn-next-arena', 'btn-rematch'].forEach((id) => document.getElementById(id).classList.remove('hidden'));
+    document.getElementById('btn-next-arena').textContent = 'Arène Suivante ➔';
     document.getElementById('btn-rematch').textContent = 'Rejouer le Duel ↻';
     document.getElementById('btn-back-setup').textContent = 'Changer Héros / Arène';
 
@@ -197,11 +200,12 @@ function startMatch() {
  */
 function maxEnemiesNow() {
     if (teamMatch) return teamMatch.maxEnemies;
+    if (quest) return quest.maxEnemies;
     return Math.max(1, Math.round(currentLevel.maxEnemies * S.monsterMax));
 }
 function spawnEnemy(forcedDir = null) {
     // The big monster of the Décapsuleur mode does not count among the ordinary ones
-    if (enemies.filter((e) => e.type !== 'roi').length >= maxEnemiesNow()) return;
+    if (enemies.filter((e) => e.type !== 'roi' && e.type !== 'tonneau').length >= maxEnemiesNow()) return;
     const dir = forcedDir !== null ? forcedDir : (Math.random() < 0.5 ? 1 : -1);
     const pipe = dir === 1 ? TOP_PIPES[0] : TOP_PIPES[1];
 
@@ -244,6 +248,7 @@ const RED_TURTLE_JUMP = -9.6;
 
 // Walking speed of a monster that gets back on its feet or comes out of a pipe
 function walkPace(e, normal, angry) {
+    if (e.type === 'tonneau') return 2.4;
     if (e.type === 'tortue') return e.red ? RED_TURTLE_SPEED : GREEN_TURTLE_SPEED;
     if (e.type === 'roi') return KING_SPEEDS[Math.max(1, Math.min(3, e.hp)) - 1];
     return e.angry ? angry : normal;
@@ -293,6 +298,7 @@ const COIN_CAP = 8;
 function spawnCoinFromPipe(value = 1) {
     // Team modes keep their own score, except the Décapsuleur mode where the coin is the only source of points
     if (teamMatch && !teamMatch.coins) return;
+    if (quest) quest.beaten++;
     const pipe = TOP_PIPES[Math.random() < 0.5 ? 0 : 1];
     if (coins.length >= COIN_CAP) coins.shift();
     const big = value > 1;
@@ -447,6 +453,7 @@ function triggerPlatformBump(player, plat, hitX) {
     addParticles(hitX, plat.y, currentLevel.brickHighlight, 8, 3);
 
     if (teamMatch) teamShockwave(player, plat, hitX);
+    if (quest) questShockwave(player, plat, hitX);
 
     // Vérifier tous les ennemis posés sur cette plateforme à portée
     enemies.forEach((enemy) => {
@@ -526,6 +533,7 @@ function triggerPowBlock(player) {
         }
     });
     if (teamMatch) teamPow(player);
+    if (quest) questPow();
 }
 
 /**
@@ -533,6 +541,8 @@ function triggerPowBlock(player) {
  */
 function awardPoint(player, reasonText = '+1 PT') {
     if (teamMatch) return; // team modes have their own score
+    if (quest) { quest.coins++; addFloatingText(player.x, player.y - 24, reasonText, '#4ade80'); return; }
+    if (cupMatch && cupMatch.champion) { championCoin(player); return; }
     player.score++;
     addFloatingText(player.x, player.y - 24, reasonText, '#4ade80');
     checkVictoryCondition();
@@ -540,6 +550,8 @@ function awardPoint(player, reasonText = '+1 PT') {
 
 function damagePlayer(target, attacker = null) {
     if (teamMatch) { teamDamage(target, attacker); return; }
+    if (quest) { questDamage(target); return; }
+    if (target.boss && !attacker) return; // monsters only hurt the Champion when they are kicked at him
     if (target.invulnTimer > 0 || target.starTimer > 0) return;
     target.hearts--;
     target.invulnTimer = Math.round(S.invuln * 60);
@@ -554,7 +566,7 @@ function damagePlayer(target, attacker = null) {
 }
 
 function checkVictoryCondition() {
-    if (gameState !== 'playing' || teamMatch) return;
+    if (gameState !== 'playing' || teamMatch || quest) return;
     const p1 = players[0];
     const p2 = players[1];
 
@@ -585,6 +597,7 @@ function checkVictoryCondition() {
         subEl.textContent = `${reason} - Score : ${p1.score} à ${p2.score}`;
         document.getElementById('victory-overlay').classList.remove('hidden');
         recordDuel(winner);
+        if (cupMatch) cupMatchOver(winner);
         lockVictoryInput();
         if (onlineRole === 'host') {
             net.send({ t: 'over', title: titleEl.textContent, w: winner.id, sub: subEl.textContent });
@@ -606,7 +619,7 @@ function computeAIInputs(ai) {
     if (underway) return underway;
     if (ai.aiJumpCooldown > 0) ai.aiJumpCooldown--;
     if (ai.aiPowCd > 0) ai.aiPowCd--;
-    const level = Math.round(S.aiLevel);
+    const level = Math.round(ai.aiLevel || S.aiLevel);
     const smart = level >= 2;
     const hard = level >= 3;
     const aiCx = ai.x + ai.w / 2;
@@ -884,7 +897,7 @@ function updatePlayers() {
             wantJump = cmd.jump;
         } else if (p.isAI) {
             // Facile hesite, Normal decide toutes les 2 images, Difficile a chaque image ; a jump route is followed image by image
-            const delay = (p.brain && p.brain.script) ? 1 : ([1, 10, 2, 1][Math.round(S.aiLevel)] || 2);
+            const delay = (p.brain && p.brain.script) ? 1 : ([1, 10, 2, 1][Math.round(p.aiLevel || S.aiLevel)] || 2);
             if (!p.aiCmd || frameCount % delay === 0) p.aiCmd = computeAIInputs(p);
             moveLeft = p.aiCmd.left;
             moveRight = p.aiCmd.right;
@@ -894,7 +907,8 @@ function updatePlayers() {
             moveRight = remoteInput.right;
             wantJump = remoteInput.jump;
         } else if (p.id === 1) {
-            const arrows = selectedMode === 'online';
+            // Alone on the keyboard (online, or a solo run), the arrows drive J1 too
+            const arrows = (cupMatch || quest) ? !players.some((q) => q !== p && !q.isAI) : selectedMode === 'online';
             const pd = padNow[0];
             moveLeft = keys['KeyA'] || keys['KeyQ'] || (arrows && keys['ArrowLeft']) || !!(pd && pd.l);
             moveRight = keys['KeyD'] || (arrows && keys['ArrowRight']) || !!(pd && pd.r);
@@ -920,7 +934,7 @@ function updatePlayers() {
     });
 
     // Rebond amical si les deux joueurs se percutent en l'air (option « Collision entre personnages »)
-    if (!teamMatch && players.length === 2 && Math.round(S.collision) >= 1 && checkAABB(players[0], players[1])) {
+    if (!teamMatch && !quest && players.length === 2 && Math.round(S.collision) >= 1 && checkAABB(players[0], players[1])) {
         const p1 = players[0];
         const p2 = players[1];
         const push = p1.x < p2.x ? -3.5 : 3.5;
@@ -973,7 +987,7 @@ function updateHammerBlows() {
         }
         if (Math.round(S.collision) >= 1) {
             players.forEach((q) => {
-                if (q === p || q.out > 0 || p.swingHit.includes(q) || (teamMatch && q.team === p.team)) return;
+                if (q === p || q.out > 0 || p.swingHit.includes(q) || (teamMatch && q.team === p.team) || quest) return;
                 if (!checkAABB(box, q)) return;
                 p.swingHit.push(q);
                 q.vx = p.facing * 7;
@@ -1057,6 +1071,11 @@ function updateEnemies() {
             }
         }
 
+        if (e.type === 'tonneau' && floorContact && e.state === 'walk' && BOTTOM_PIPES.some((b) => checkAABB(e, b))) {
+            enemies.splice(i, 1);
+            continue;
+        }
+
         // Recyclage par les tuyaux du bas vers le haut (mécanique emblématique)
         if (floorContact && e.state === 'walk') {
             for (const bPipe of BOTTOM_PIPES) {
@@ -1083,7 +1102,7 @@ function updateEnemies() {
                     audio.kick();
                     // The beaten monster releases a coin: no point for the combo itself
                     addFloatingText(other.x, other.y - 12, 'COMBO !', '#fb923c');
-                    spawnCoinFromPipe(other.value || 1);
+                    if (other.type !== 'tonneau') spawnCoinFromPipe(other.value || 1);
                     enemies.splice(j, 1);
                     if (j < i) i--;
                 }
@@ -1130,12 +1149,14 @@ function updateEnemies() {
                     addParticles(e.x + e.w / 2, e.y + e.h / 2, '#38bdf8', 12, 4);
                     // Beaten: a coin comes out of a top pipe, the point is on the coin
                     addFloatingText(e.x, e.y - 12, 'ÉJECTÉ !', '#38bdf8');
-                    spawnCoinFromPipe(e.value || 1);
+                    if (e.type !== 'tonneau') spawnCoinFromPipe(e.value || 1);
                 } else if (e.state === 'sliding') {
                     // Un ennemi glissant blesse l'adversaire (mais pas celui qui vient de le lancer pendant 20 frames)
                     // In team modes a kicked monster never hurts the kicker's own team
                     if (teamMatch && e.kickedBy && e.kickedBy.team === p.team) {
                         // No friendly fire
+                    } else if (quest && e.kickedBy && e.kickedBy !== p) {
+                        // No friendly fire in the adventure
                     } else if (e.kickedBy && e.kickedBy.id === p.id && KICK_FRAMES - e.stunTimer < KICK_SAFE_FRAMES) {
                         // Protection courte au moment du tir
                     } else {

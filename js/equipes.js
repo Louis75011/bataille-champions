@@ -235,7 +235,7 @@ function closeTeamSetup() {
 }
 function renderTeamEntry() {
     const online = !!onlineRole;
-    document.querySelectorAll('[data-team-mode]').forEach((b) => { b.disabled = online; });
+    document.querySelectorAll('[data-team-mode], #runs-entry button').forEach((b) => { b.disabled = online; });
     document.getElementById('team-entry-note').textContent = online
         ? 'Quittez le duel en ligne pour jouer en équipe : ces modes ne se jouent pas en ligne.'
         : '1 contre 1 ou 2 contre 2, avec ou sans IA, sur cet appareil uniquement (pas en ligne).';
@@ -358,6 +358,8 @@ function startTeamMatch() {
     const centre = spots.slice().sort((a, b) => Math.abs(a.x - W / 2) - Math.abs(b.x - W / 2) || a.y - b.y)[0];
     resetRecordRound();
     const def = TEAM_MODES[cfg.mode];
+    cupMatch = null;
+    quest = null;
     teamMatch = {
         mode: cfg.mode, kind: def.kind, stun: !!def.stun, hammer: !!def.hammer, coins: !!def.coins,
         format: cfg.format, surfaces, common, bases, spots,

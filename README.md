@@ -58,6 +58,22 @@ Ils se choisissent dans l'écran de préparation (groupe « Nouveaux modes »), 
 
 Le code est dans `js/equipes.js` (règles, préparation, dessin) et `js/equipes_ia.js` (l'IA apprend au lancement les sauts possibles de chaque héros en rejouant la vraie physique du jeu).
 
+## Aventure : la Reconquête (version 5.2)
+
+Seul ou à deux sur le même appareil (les deux héros dans le même camp), trois quartiers et neuf étapes, ouvertes l'une après l'autre : chasser des monstres, ramasser des pièces, tenir sur la glace, puis un boss.
+
+| Boss | Ce qu'il fait | Sa faiblesse |
+|---|---|---|
+| **Gorgulus**, le singe du beffroi | lance des tonneaux et bondit d'un étage à l'autre | renvoyez-lui ses tonneaux |
+| **Basilic**, le roi lézard | marche, bondit et crache des boules de feu | l'étourdir sous ses pieds |
+| **Ignivolus**, le dragon d'airain | vole et lâche des braises | attendre qu'il se pose |
+
+Règle commune : frapper la brique sous les pieds du boss (ou le bloc POW) l'étourdit, puis un saut sur sa tête le blesse. Les cœurs dépendent de la difficulté (5, 4 ou 3). À deux, un héros à terre se relève au bout de 7 secondes tant que l'autre tient. La progression est mémorisée et emportée par le code de sauvegarde. Créations originales : aucun nom, personnage ni image d'un autre jeu. L'aventure ne se joue pas en ligne.
+
+## Tournoi des Champions (version 5.2)
+
+Un ou deux joueurs, huit combattants : quart, demie et finale en duels ordinaires. À deux, chacun est dans sa moitié du tableau : ils ne peuvent se rencontrer qu'en finale. Le vainqueur défie le **Champion du Colisée** : six couronnes, et chaque pièce que prend son adversaire en fait tomber une ; les siennes lui en rendent une ; les monstres ne le blessent que si on les lui lance ; toutes les 18 secondes il saisit le marteau frénétique. Le tournoi en cours est oublié à la fermeture de la page.
+
 ## Records et sauvegarde
 
 Menu pause, entrée **Records** : victoires contre l'IA, meilleure série et victoire la plus rapide en duel (par difficulté), plus grand nombre de monstres renversés en une manche, victoires et défaites en Zone et au Drapeau, plus belle victoire dans chacun, et victoires et défaites dans chacun des cinq nouveaux modes. « Nouveau record ! » s'affiche à la fin de la partie.
@@ -135,6 +151,9 @@ Le service worker exige `http://localhost` ou HTTPS : ouvrir le fichier directem
 index.html              la page (HTML et CSS) : menu, intro, écran de jeu
 js/socle.js             menu commun « Salle de jeux » (copie à l'identique, ne pas modifier ici)
 js/jeu-1.js ... jeu-6.js  le jeu en six morceaux chargés dans l'ordre (audio, données, réglages, moteur, rendu, entrées, duel en ligne, menu commun)
+js/parcours.js          écrans et mise en place communs au tournoi et à l'aventure
+js/tournoi.js           tableau du tournoi et Champion du Colisée
+js/aventure.js          étapes, boss, dessin et progression de l'aventure
 js/guide.js             bulles « Comment jouer » (textes et cibles de chaque écran)
 js/records.js           records et « Nouveau record ! »
 js/equipes_ia.js        IA des modes en équipe (déplacements entre plateformes, rôles)
@@ -143,6 +162,7 @@ css/tailwind.css        feuille Tailwind compilée (ne pas modifier à la main)
 outils/construire-css.sh  recompile css/tailwind.css après l'ajout de classes Tailwind (Node requis)
 outils/controle.mjs     contrôle de bout en bout sans son (Playwright, navigateur invisible : `node outils/controle.mjs [dossier_de_captures]`) : points sur la pièce seule, tuyaux, tortues, étoile, option de collision, deux manettes simulées, bouton pause et Start, duel en ligne (codage de l'état), rendu à tous les niveaux, parties complètes IA contre IA
 outils/controle_modes.mjs  contrôle de la version 5.0 sans son (`node outils/controle_modes.mjs [rapide] [dossier_de_captures]`) : marteau frénétique, règle d'étourdissement, règles de chacun des cinq nouveaux modes, aide à l'écran, deux manettes simulées, parties bots contre bots de chaque mode sur plusieurs graines (1 contre 1 et 2 contre 2)
+outils/controle_parcours.mjs  contrôle du tournoi et de l'aventure sans son, dont les trois boss combattus aux seules commandes
 outils/verifier_acces.js  contrôle que toutes les plateformes de chaque arène sont atteignables par chaque héros (à lancer après tout changement d'arène ou de héros)
 manifest.webmanifest    métadonnées d'installation
 sw.js                   service worker (mode hors ligne)

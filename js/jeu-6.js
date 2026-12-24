@@ -67,6 +67,7 @@ const salleOptions = {
         ['Drapeau : marquer', 'Rapporter le leur', 'le vôtre à la base'],
         ['Mallette, télécommande', 'Toucher l\'objet pour le porter', 'Étourdir le porteur : il le lâche'],
         ['Marteau frénétique', 'Le toucher : 7 s de coups', 'Il écrase les monstres'],
+        ['Aventure : un boss', 'Frapper sous ses pieds', 'puis sauter sur sa tête'],
         ['Pause et réglages', 'Échap', 'Start'],
         ['Plein écran, vue, rendu', 'F, V, G', 'Boutons du haut'],
         ['Difficulté', 'Niveau de l\'IA (1 joueur)', '']
@@ -81,10 +82,10 @@ const salleOptions = {
     canTitle: () => gameState !== 'menu',
     onLeave: () => leaveOnline(),
     leaveWarning: 'La manche en cours (scores, cœurs) n\'est pas sauvegardée et sera perdue ; un duel en ligne sera coupé.\nVos réglages, l\'affichage, le son et les records restent mémorisés.',
-    canOpenByKey: () => !introActive && performance.now() - introEndedAt > 300 && !teamSetupOpen(),
+    canOpenByKey: () => !introActive && performance.now() - introEndedAt > 300 && !subScreen(),
     canOpenByPad: () => !introActive && performance.now() - introEndedAt > 300,
     button: { top: '10px', left: '10px', position: 'absolute' },
-    saveKeys: [SETTINGS_KEY, DISPLAY_KEY, SOUND_KEY, TEAM_KEY],
+    saveKeys: [SETTINGS_KEY, DISPLAY_KEY, SOUND_KEY, TEAM_KEY, CUP_KEY, ADV_KEY],
     records: recordRows,
     guide: () => guideSteps()
 };

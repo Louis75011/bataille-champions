@@ -109,7 +109,7 @@ function visibleFocusables() {
     const setup = document.getElementById('setup-screen');
     const roots = [];
     if (!over.classList.contains('hidden')) roots.push(over);
-    else if (teamSetupOpen()) roots.push(document.getElementById('teams-screen'));
+    else if (subScreen()) roots.push(subScreen());
     else if (!setup.classList.contains('hidden')) roots.push(setup);
     if (!roots.length) return [];
     roots.push(document.querySelector('header'));
@@ -157,8 +157,12 @@ function menuNav(dx, dy) {
 }
 function launchOrRematch() {
     const setupVisible = !document.getElementById('setup-screen').classList.contains('hidden');
-    const id = teamSetupOpen() ? 'btn-teams-start' : (setupVisible ? 'btn-start-match' : (gameState === 'gameover' ? 'btn-rematch' : 'none'));
-    const btn = document.getElementById(id);
+    const screen = subScreen();
+    const id = screen ? { 'teams-screen': 'btn-teams-start', 'cup-screen': 'btn-cup-go', 'adv-screen': 'btn-adv-go' }[screen.id] : (setupVisible ? 'btn-start-match' : (gameState === 'gameover' ? 'btn-rematch' : 'none'));
+    let btn = document.getElementById(id);
+    // In a tournament or an adventure, Enter goes on when there is a next step
+    const next = document.getElementById('btn-next-arena');
+    if (id === 'btn-rematch' && (cupMatch || quest) && !next.classList.contains('hidden')) btn = next;
     if (btn && !btn.classList.contains('hidden')) btn.click();
 }
 // At the end of a round, jump keys (Enter, arrows, pad A) must not restart at once:
@@ -252,6 +256,7 @@ setInterval(() => {
             else if (now - h.t0 > 380 && now - h.last > 110) { h.last = now; padStep(PAD_DIRS[d]); }
         });
         if (st.b && !padPrev.b && teamSetupOpen()) closeTeamSetup();
+        else if (st.b && !padPrev.b && subScreen()) document.getElementById(subScreen().id === 'cup-screen' ? 'btn-cup-back' : 'btn-adv-back').click();
         else if (pressedA) {
             const a = document.activeElement;
             if (!a || a === document.body) launchOrRematch();

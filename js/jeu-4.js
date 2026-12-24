@@ -361,7 +361,7 @@ function drawHero(p) {
 
     ctx.save();
     // Echelle autour des pieds : le heros est dessine plus grand que sa boite de collision
-    const k = heroScaleNow;
+    const k = heroScaleNow * (p.big || 1);
     ctx.translate(p.x + p.w / 2, p.y + p.h);
     ctx.scale(p.facing * k, k);
     ctx.translate(0, -p.h / 2);
@@ -622,7 +622,7 @@ function drawStarAura(p, back) {
         glowDot(cx, cy, 56 + Math.sin(t * 8) * 4, '#fde68a', 0.6);
         return;
     }
-    const k = heroScaleNow;
+    const k = heroScaleNow * (p.big || 1);
     ctx.save();
     ctx.strokeStyle = '#fef08a';
     ctx.lineWidth = 2.4;
@@ -668,6 +668,9 @@ function drawEnemies() {
                 ctx.fillRect(-10, 10 + leg, 6, 6);
                 ctx.fillRect(4, 10 - leg, 6, 6);
             }
+        } else if (e.type === 'tonneau') {
+            ctx.rotate(e.animTimer * 1.6);
+            drawBarrel();
         } else if (e.type === 'tortue') {
             drawTurtle(e);
         } else if (e.type === 'crabe') {
@@ -793,7 +796,7 @@ function drawHeroHammer(p) {
     else if (ph < SWING_STRIKE[0]) a = -1.1 - (ph / SWING_STRIKE[0]) * 0.9;
     else if (ph < SWING_STRIKE[1]) a = -2.0 + ((ph - SWING_STRIKE[0]) / (SWING_STRIKE[1] - SWING_STRIKE[0])) * 3.3;
     else a = 1.3 - ((ph - SWING_STRIKE[1]) / (SWING_FRAMES - SWING_STRIKE[1])) * 2.4;
-    const k = heroScaleNow;
+    const k = heroScaleNow * (p.big || 1);
     ctx.save();
     ctx.translate(p.x + p.w / 2 + p.facing * 10, p.y + p.h * 0.5);
     ctx.scale(p.facing, 1);
@@ -866,6 +869,7 @@ function drawCoinsAndFX() {
 
 function drawHUD() {
     if (teamMatch) { drawTeamHUD(); drawPickupBars(); return; }
+    if (quest) { drawQuestHUD(); return; }
     // Bandeau HUD supérieur semi-transparent
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
     ctx.fillRect(0, 0, W, 56);
@@ -884,7 +888,7 @@ function drawHUD() {
 
     ctx.font = 'bold 13px "Press Start 2P", monospace';
     ctx.fillStyle = '#fde047';
-    ctx.fillText(`PTS: ${p1.score}/${TARGET_SCORE}`, 18, 44);
+    if (!(cupMatch && cupMatch.champion)) ctx.fillText(`PTS: ${p1.score}/${TARGET_SCORE}`, 18, 44);
 
     // Cœurs J1
     const hearts1 = heartsStr(p1.hearts);
@@ -907,9 +911,9 @@ function drawHUD() {
 
     ctx.font = 'bold 13px "Press Start 2P", monospace';
     ctx.fillStyle = '#fde047';
-    ctx.fillText(`PTS: ${p2.score}/${TARGET_SCORE}`, W - 18, 44);
+    if (!p2.boss) ctx.fillText(`PTS: ${p2.score}/${TARGET_SCORE}`, W - 18, 44);
 
-    const hearts2 = heartsStr(p2.hearts);
+    const hearts2 = p2.boss ? `COURONNES ${Math.max(0, p2.hearts)}` : heartsStr(p2.hearts);
     ctx.fillStyle = '#fb7185';
     ctx.fillText(hearts2, W - 175, 44);
 
@@ -944,6 +948,8 @@ function followedPlayers() {
         return humans.length ? humans : players;
     }
     if (onlineRole === 'guest') return [players[1]];
+    if (quest) return players.filter((p) => !(p.out > 0));
+    if (cupMatch) return players.filter((p) => !p.isAI);
     if (onlineRole === 'host' || selectedMode === 'ai') return [players[0]];
     return players;
 }
@@ -952,6 +958,7 @@ function drawWorld() {
     if (teamMatch) drawTeamObjects();
     drawCoinsAndFX();
     drawEnemies();
+    if (quest) drawQuestObjects();
     players.forEach((p) => { if (!(p.out > 0)) drawHero(p); });
     if (teamMatch) drawTeamTop();
 }
@@ -999,7 +1006,7 @@ function renderFrame() {
         return;
     }
     const duo = teamMatch ? players.filter((p) => !p.isAI) : players;
-    const split = view.id === 'split' && (teamMatch ? duo.length === 2 : selectedMode === '2p') && !onlineRole && duo.length === 2;
+    const split = view.id === 'split' && (teamMatch ? duo.length === 2 : (quest || cupMatch ? players.every((p) => !p.isAI) : selectedMode === '2p')) && !onlineRole && duo.length === 2;
     if (split) {
         // Côte à côte en paysage, l'un au-dessus de l'autre en portrait
         const side = window.innerWidth >= window.innerHeight;
@@ -1058,17 +1065,19 @@ function stepSim() {
 
     // Apparition périodique des ennemis (selon les réglages) ; fewer monsters in team modes.
     // Coins no longer appear by themselves: a beaten monster releases one (spawnCoinFromPipe).
-    if (frameCount % Math.max(30, Math.round(currentLevel.spawnInterval * (teamMatch ? 2 : 1) / S.spawnRate)) === 0) {
+    const pace = teamMatch ? 2 : (quest ? (quest.boss ? 2.5 : 0.7) : 1);
+    if (maxEnemiesNow() && !(quest && quest.maxEnemies === 0)
+        && frameCount % Math.max(30, Math.round(currentLevel.spawnInterval * pace / S.spawnRate)) === 0) {
         spawnEnemy();
     }
     // The angelic star is rare: a draw every 5 seconds after the first 20 seconds, never twice at once
-    if (!teamMatch && S.starRate > 0 && frameCount > 1200 && frameCount % 300 === 0 && !stars.length
+    if (!teamMatch && !(quest && quest.boss) && S.starRate > 0 && frameCount > 1200 && frameCount % 300 === 0 && !stars.length
         && !players.some((p) => p.starTimer > 0) && Math.random() < 0.13 * S.starRate) {
         spawnStar();
     }
     // The frantic hammer: a draw every 5 seconds after the first 15 seconds, one at a time; in the team modes
     // only where the rules call for it (monsters to crush)
-    if (S.hammerRate > 0 && frameCount > 900 && frameCount % 300 === 0 && !hammers.length && (!teamMatch || teamMatch.hammer)
+    if (S.hammerRate > 0 && !(quest && quest.boss) && frameCount > 900 && frameCount % 300 === 0 && !hammers.length && (!teamMatch || teamMatch.hammer)
         && !players.some((p) => p.hammerTimer > 0) && Math.random() < 0.12 * S.hammerRate) {
         spawnHammer();
     }
@@ -1078,6 +1087,8 @@ function stepSim() {
     updateEnemies();
     updateCoinsAndParticles();
     if (teamMatch && gameState === 'playing') teamStep();
+    if (quest) questStep();
+    if (cupMatch) cupStep();
 
     snapDirty = true;
 }
@@ -1130,9 +1141,16 @@ function gameLoop(ts) {
  * ============================================================================
  */
 document.getElementById('btn-start-match').onclick = startMatch;
-document.getElementById('btn-rematch').onclick = () => (teamMatch ? startTeamMatch() : startMatch());
+document.getElementById('btn-rematch').onclick = () => {
+    if (quest) startStage(quest.index);
+    else if (cupMatch) cupGo();
+    else if (teamMatch) startTeamMatch();
+    else startMatch();
+};
 
 document.getElementById('btn-next-arena').onclick = () => {
+    if (quest) { startStage(Math.min(ADV_STAGES.length - 1, quest.index + 1)); return; }
+    if (cupMatch) { backToCup(); return; }
     if (selectedLevelIndex >= 0) selectedLevelIndex = (currentLevelIndex + 1) % LEVELS.length;
     startMatch();
 };
@@ -1148,8 +1166,10 @@ const returnToSetup = (fromPeer) => {
     evQueue = [];
     gameState = 'menu';
     teamMatch = null;
+    cupMatch = null;
+    quest = null;
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
-    document.getElementById('teams-screen').classList.add('hidden');
+    SUB_SCREENS.forEach((id) => document.getElementById(id).classList.add('hidden'));
     document.getElementById('game-screen').classList.add('hidden');
     document.getElementById('victory-overlay').classList.add('hidden');
     document.getElementById('btn-menu-return').classList.add('hidden');
@@ -1158,6 +1178,8 @@ const returnToSetup = (fromPeer) => {
 };
 
 document.getElementById('btn-back-setup').onclick = () => {
+    if (quest) { backToAdventure(); return; }
+    if (cupMatch) { backToCup(); return; }
     const team = !!teamMatch;
     returnToSetup();
     if (team) openTeamSetup();

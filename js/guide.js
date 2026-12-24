@@ -282,9 +282,10 @@ function teamSetupSteps() {
 
 // "Comment jouer" of the pause menu: the bubbles of the screen the player is on
 function guideSteps() {
-    if (gameState === 'playing') return matchSteps();
+    if (gameState === 'playing') return quest ? questSteps() : matchSteps();
     if (teamSetupOpen()) return teamSetupSteps();
-    if (gameState === 'gameover') return matchSteps().map((step) => ({ title: step.title, text: step.text }));
+    if (subScreen()) return subScreen().id === 'cup-screen' ? cupSteps() : ADV_STORY[0];
+    if (gameState === 'gameover' && !quest) return matchSteps().map((step) => ({ title: step.title, text: step.text }));
     return overviewSteps();
 }
 
