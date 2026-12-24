@@ -18,7 +18,7 @@ Frappez le dessous des plateformes pour renverser les monstres, puis poussez-les
 - **Collision entre personnages** : case « Collision entre personnages » dans les réglages et dans le menu Pause (mémorisée). Désactivée, les héros se traversent : plus de rebond quand ils se percutent en duel, plus de poussée entre adversaires dans les modes en équipe.
 - Les pièces, les tortues et l'étoile concernent le duel (contre l'IA, à deux, en ligne) ; Défense de zone et Capture du drapeau gardent leur propre décompte.
 - Bruitages synthétisés en direct (Web Audio API), sans aucun fichier audio.
-- Contrôles tactiles sur téléphone, en portrait comme en paysage.
+- Contrôles tactiles sur téléphone, en portrait comme en paysage, pour un ou deux joueurs sur le même écran.
 - **Affichage** réglable (propre à chaque appareil) : arène entière (par défaut), vue rapprochée ×1,5, très proche ×2, ou **écran partagé** en duel local. Touche `V` pour changer de vue, touche `F` (ou bouton) pour le plein écran.
 - **Rendu graphique** à trois niveaux (propre à chaque appareil, touche `G` ou bouton « Rendu ») : **Années 90** (sobre, le rendu d'origine), **Poussé** (halos, accessoires des héros comme la baguette lumineuse du Mage de Jade, étoiles des monstres étourdis, traînées de glisse) et **Flamboyant** (cheveux de flamme de l'Éclaireur Carmin, étincelles, décor animé propre à chaque arène, vignettage). Ce n'est pas de la 3D : le même jeu en deux dimensions, plus ou moins paré.
 - **Intro** au démarrage (deux signatures animées), qui se passe d'une touche, d'un clic, d'un toucher ou d'un bouton de manette, et se désactive dans le menu (case « Afficher l'intro au démarrage »).
@@ -34,7 +34,7 @@ Frappez le dessous des plateformes pour renverser les monstres, puis poussez-les
 
 ## Modes en équipe : sept modes
 
-Depuis l'écran titre, bloc « Modes en équipe ». Un écran de préparation permet de choisir le mode, le format (**1 contre 1** ou **2 contre 2**), l'arène, et qui occupe chaque place (Joueur 1, Joueur 2 ou IA), chaque humain choisissant son héros : J1 contre J2, J1 contre l'IA, J1 et J2 ensemble contre deux IA, J1 et IA contre J2 et IA. Équipes **Azur** et **Rubis**. Ces modes se jouent **sur un seul appareil**, pas en ligne. Au tactile, un seul joueur (J1).
+Depuis l'écran titre, bloc « Modes en équipe ». Un écran de préparation permet de choisir le mode, le format (**1 contre 1** ou **2 contre 2**), l'arène, et qui occupe chaque place (Joueur 1, Joueur 2 ou IA), chaque humain choisissant son héros : J1 contre J2, J1 contre l'IA, J1 et J2 ensemble contre deux IA, J1 et IA contre J2 et IA. Équipes **Azur** et **Rubis**. Ces modes se jouent **sur un seul appareil**, pas en ligne. Au tactile, deux joueurs tiennent sur le même écran : boutons de J1 à gauche (bordés de bleu), de J2 à droite (bordés de rouge).
 
 - **Défense de zone** : 1 point par seconde tant que seule votre équipe est dans la zone ; à deux équipes dedans, personne ne marque. La zone se déplace toutes les 25 secondes. Premier à **40**, ou meilleur score après 3 minutes.
 - **Capture du drapeau** : rapportez le drapeau adverse à votre base pendant que le vôtre y est. Un porteur touché le lâche ; un drapeau à terre rentre quand son équipe le touche, ou seul au bout de 6 secondes. Premier à **3**, ou meilleur score après 4 minutes.
@@ -60,7 +60,7 @@ Le code est dans `js/equipes.js` (règles, préparation, dessin) et `js/equipes_
 
 ## Aventure : la Reconquête (version 5.2)
 
-Seul ou à deux sur le même appareil (les deux héros dans le même camp), trois quartiers et neuf étapes, ouvertes l'une après l'autre : chasser des monstres, ramasser des pièces, tenir sur la glace, puis un boss.
+Seul ou à deux sur le même appareil (les deux héros dans le même camp), trois quartiers et neuf étapes (puis une revanche), ouvertes l'une après l'autre : chasser des monstres, ramasser des pièces, tenir sur la glace, puis un boss.
 
 | Boss | Ce qu'il fait | Sa faiblesse |
 |---|---|---|
@@ -68,11 +68,11 @@ Seul ou à deux sur le même appareil (les deux héros dans le même camp), troi
 | **Basilic**, le roi lézard | marche, bondit et crache des boules de feu | l'étourdir sous ses pieds |
 | **Ignivolus**, le dragon d'airain | vole et lâche des braises | attendre qu'il se pose |
 
-Règle commune : frapper la brique sous les pieds du boss (ou le bloc POW) l'étourdit, puis un saut sur sa tête le blesse. Les cœurs dépendent de la difficulté (5, 4 ou 3). À deux, un héros à terre se relève au bout de 7 secondes tant que l'autre tient. La progression est mémorisée et emportée par le code de sauvegarde. Créations originales : aucun nom, personnage ni image d'un autre jeu. L'aventure ne se joue pas en ligne.
+Règle commune : frapper la brique sous les pieds du boss (ou le bloc POW) l'étourdit, puis un saut sur sa tête le blesse. Les cœurs dépendent de la difficulté (5, 4 ou 3). À deux, un héros à terre se relève au bout de 7 secondes tant que l'autre tient. Un cœur sort parfois d'un tuyau quand il en manque un ; seul, une chute est pardonnée une fois (second souffle). À mi-vie, un boss devient furieux. Chaque étape garde ses étoiles (trois sans une égratignure) et son meilleur temps. Après le dragon s'ouvre la revanche des trois boss à la suite. La progression est mémorisée et emportée par le code de sauvegarde. Les boss et le Champion ont chacun leur thème, écrit pour le jeu et joué par le code (volume « Musique » du menu Pause). Créations originales : aucun nom, personnage ni image d'un autre jeu. L'aventure ne se joue pas en ligne.
 
 ## Tournoi des Champions (version 5.2)
 
-Un ou deux joueurs, huit combattants : quart, demie et finale en duels ordinaires. À deux, chacun est dans sa moitié du tableau : ils ne peuvent se rencontrer qu'en finale. Le vainqueur défie le **Champion du Colisée** : six couronnes, et chaque pièce que prend son adversaire en fait tomber une ; les siennes lui en rendent une ; les monstres ne le blessent que si on les lui lance ; toutes les 18 secondes il saisit le marteau frénétique. Le tournoi en cours est oublié à la fermeture de la page.
+Un ou deux joueurs, huit combattants : quart, demie et finale en duels ordinaires. À deux, chacun est dans sa moitié du tableau : ils ne peuvent se rencontrer qu'en finale. Le vainqueur défie le **Champion du Colisée** : six couronnes, et chaque pièce que prend son adversaire en fait tomber une ; les siennes lui en rendent une ; les monstres ne le blessent que si on les lui lance ; toutes les 18 secondes il saisit le marteau frénétique. Les adversaires s'aiguisent d'un tour à l'autre, et à mi-couronnes le Champion devient furieux : plus vif, le marteau plus souvent. Le tournoi en cours est mémorisé : on le reprend plus tard.
 
 ## Records et sauvegarde
 

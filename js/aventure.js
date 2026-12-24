@@ -14,7 +14,9 @@ const ADV_HEARTS = [0, 5, 4, 3]; // by difficulty
 const BOSS_SHIELD = 100;         // invulnerable after a blow
 const BOSS_DAZE = [0, 360, 300, 240];
 
-const ADV_WORLDS = ['Les égouts de la ville', 'La forge et le glacier', 'Les cimes'];
+const ADV_WORLDS = ['Les égouts de la ville', 'La forge et le glacier', 'Les cimes', 'Après la victoire'];
+const ADV_FINAL = 8;          // the dragon: the city is free
+const ADV_HEART_EVERY = 20 * 60; // a heart comes out of a pipe when someone is hurt
 const ADV_STAGES = [
     { name: 'La descente', arena: 0, goal: 'purge', target: 6, max: 3 },
     { name: 'Le denier des égouts', arena: 0, goal: 'coins', target: 6, max: 4 },
@@ -24,7 +26,8 @@ const ADV_STAGES = [
     { name: 'Basilic, le roi lézard', arena: 2, boss: 'lezard', max: 2 },
     { name: 'La canopée', arena: 4, goal: 'coins', target: 9, max: 5 },
     { name: 'La citadelle', arena: 5, goal: 'purge', target: 12, max: 5 },
-    { name: 'Ignivolus, le dragon d\'airain', arena: 5, theme: 3, boss: 'dragon', max: 1 }
+    { name: 'Ignivolus, le dragon d\'airain', arena: 5, theme: 3, boss: 'dragon', max: 1 },
+    { name: 'La revanche des trois', arena: 4, theme: 3, boss: 'singe', rush: ['lezard', 'dragon'], max: 1 }
 ];
 const BOSSES = {
     singe: { name: 'GORGULUS', hp: 4, w: 70, h: 62, hopEvery: 6 * 60, hint: 'Renvoyez-lui ses tonneaux : frappez dessous, puis poussez !' },
@@ -48,7 +51,7 @@ let quest = null; // the stage being played
 let advStage = 0; // the stage selected on the screen (kept for "again" and "next")
 
 function loadAdventure() {
-    const save = { humans: 2, heroes: [0, 1], open: 0, done: false };
+    const save = { humans: 2, heroes: [0, 1], open: 0, done: false, stars: [], times: [] };
     try {
         const o = JSON.parse(localStorage.getItem(ADV_KEY) || 'null');
         if (o) {
@@ -56,6 +59,10 @@ function loadAdventure() {
             save.heroes = [0, 1].map((i) => clampHero(o.heroes && o.heroes[i]));
             save.open = Math.max(0, Math.min(ADV_STAGES.length - 1, o.open | 0));
             save.done = !!o.done;
+            // Finished before the rematch existed: it is open
+            if (save.done) save.open = Math.max(save.open, ADV_FINAL + 1);
+            save.stars = ADV_STAGES.map((s, i) => Math.max(0, Math.min(3, (o.stars && o.stars[i]) | 0)));
+            save.times = ADV_STAGES.map((s, i) => Math.max(0, (o.times && o.times[i]) | 0));
         }
     } catch (e) { /* storage unavailable */ }
     return save;
@@ -99,7 +106,7 @@ function renderAdventure() {
             ADV_STAGES.slice(w * 3, w * 3 + 3).forEach((stage, k) => {
                 const i = w * 3 + k;
                 const locked = i > advSave.open;
-                const b = parcoursChip(`adv-s-${i}`, `${locked ? '🔒' : (stage.boss ? '👑' : '⚔️')} ${w + 1}-${k + 1} ${stage.name}`, i === advStage, () => {
+                const b = parcoursChip(`adv-s-${i}`, `${locked ? '🔒' : (stage.boss ? '👑' : '⚔️')} ${w + 1}-${k + 1} ${stage.name}${starsText(advSave.stars[i])}`, i === advStage, () => {
                     advStage = i;
                     renderAdventure();
                 });
@@ -108,10 +115,14 @@ function renderAdventure() {
             });
             map.appendChild(col);
         });
-        document.getElementById('adv-goal').textContent = goalText(ADV_STAGES[advStage]) + (advSave.done ? ' Aventure accomplie.' : '');
+        document.getElementById('adv-goal').textContent = goalText(ADV_STAGES[advStage])
+            + (advSave.times[advStage] ? ` Meilleur temps : ${formatTime(advSave.times[advStage])}.` : '')
+            + (advSave.done ? ' Aventure accomplie.' : '');
     });
 }
+const starsText = (n) => (n ? ' ' + '★'.repeat(n) + '☆'.repeat(3 - n) : '');
 function goalText(stage) {
+    if (stage.rush) return 'Les trois boss à la suite, avec les mêmes cœurs : un seul est rendu entre deux combats.';
     if (stage.boss) return BOSSES[stage.boss].hint;
     if (stage.goal === 'coins') return `Ramassez ${stage.target} pièces (battez des monstres pour les faire sortir des tuyaux).`;
     if (stage.goal === 'survive') return `Tenez ${stage.target} secondes sur la glace.`;
@@ -144,7 +155,9 @@ function startStage(index = advStage) {
     quest = {
         index, stage, level, hearts, beaten: 0, coins: 0, left: stage.goal === 'survive' ? stage.target * 60 : 0,
         maxEnemies: stage.max + (duo && stage.max > 1 ? 1 : 0), powWait: 0, shots: [], boss: null,
-        message: stage.boss ? BOSSES[stage.boss].hint : goalText(stage), messageTimer: 300, outro: 0, ended: false
+        message: stage.boss ? BOSSES[stage.boss].hint : goalText(stage), messageTimer: 300, outro: 0, ended: false,
+        rush: stage.rush ? stage.rush.slice() : [], pickups: [], heartIn: ADV_HEART_EVERY, hurt: 0, time: 0,
+        secondWind: !duo // alone, one fall is forgiven
     };
     // Perches of the boss: wide platforms every hero of the game can reach
     const surfaces = arenaSurfaces();
@@ -190,6 +203,11 @@ function hurtBoss(b) {
         enemies = [];
         quest.outro = 120;
     } else {
+        if (!b.fury && b.hp <= Math.floor(b.maxHp / 2)) {
+            b.fury = true;
+            addFloatingText(b.x + b.w / 2 - 16, b.y - 36, 'FURIEUX !', '#f87171');
+            questSay(`${b.def.name} est furieux !`);
+        }
         hopBoss(b);
     }
     return true;
@@ -221,12 +239,12 @@ function hopBoss(b, forced) {
 }
 
 function barrel(b) {
-    if (enemies.filter((e) => e.type === 'tonneau').length >= (advSave.humans === 2 ? 3 : 2)) return;
+    if (enemies.filter((e) => e.type === 'tonneau').length >= (advSave.humans === 2 ? 3 : 2) + (b.fury ? 1 : 0)) return;
     const target = standing()[0];
     const dir = target && target.x < b.x ? -1 : 1;
     enemies.push({
         type: 'tonneau', x: b.x + b.w / 2 - 17 + dir * 30, y: b.y + 8, w: 34, h: 32,
-        vx: dir * 2.4, vy: -3, dir, onGround: false, state: 'walk', stunTimer: 0, hp: 1,
+        vx: dir * (b.fury ? 3.2 : 2.4), vy: -3, dir, onGround: false, state: 'walk', stunTimer: 0, hp: 1,
         angry: false, red: false, jumpTimer: 0, kickedBy: null, animTimer: 0
     });
     audio.pipe();
@@ -239,9 +257,13 @@ function fireball(b) {
     const speed = [0, 3.2, 4, 4.8][quest.level];
     quest.shots.push({ x: b.x + b.w / 2 + b.dir * 34, y: b.y + b.h - 22, vx: b.dir * speed, vy: 0, g: 0, r: 10, life: 260 });
     audio.kick();
+    // Furious, a second ball follows the first: two jumps in a row
+    b.again = b.fury && !b.again ? 34 : 0;
 }
 function ember(b) {
-    quest.shots.push({ x: b.x + b.w / 2, y: b.y + b.h - 6, vx: b.dir * 0.8, vy: 0.5, g: 0.09, r: 9, life: 260 });
+    (b.fury ? [-1.8, 0, 1.8] : [0]).forEach((spread) => {
+        quest.shots.push({ x: b.x + b.w / 2, y: b.y + b.h - 6, vx: b.dir * 0.8 + spread, vy: 0.5, g: 0.09, r: 9, life: 260 });
+    });
 }
 
 function stepBoss() {
@@ -301,7 +323,9 @@ function stepBoss() {
             // A slow walk within its platform
             const edge = b.x + b.w / 2 + b.dir * 40;
             if (b.kind === 'lezard' && edge > b.perch.x && edge < b.perch.x + b.perch.w) b.x += b.dir * 0.9 * rage;
+            if (b.again > 0 && --b.again === 0) { b.again = 1; fireball(b); }
             if (--b.attack <= 0) {
+                b.again = 0;
                 if (b.kind === 'singe') barrel(b);
                 else fireball(b);
                 b.attack = Math.round([0, 190, 150, 120][quest.level] / rage);
@@ -359,6 +383,7 @@ function stepShots() {
 function questDamage(p) {
     if (!quest || quest.ended || quest.outro > 0 || p.out > 0 || p.invulnTimer > 0 || p.starTimer > 0) return;
     p.hearts--;
+    quest.hurt++;
     p.invulnTimer = Math.round(Math.max(1.5, S.invuln) * 60);
     p.vy = -7.5;
     screenShake = 10;
@@ -366,6 +391,14 @@ function questDamage(p) {
     addParticles(p.x + p.w / 2, p.y + p.h / 2, '#f43f5e', 18, 5);
     addFloatingText(p.x, p.y - 20, '-1 ♥', '#f43f5e');
     if (p.hearts > 0) return;
+    if (quest.secondWind) {
+        quest.secondWind = false;
+        p.hearts = 1;
+        p.invulnTimer = 3 * 60;
+        addFloatingText(p.x - 20, p.y - 36, 'SECOND SOUFFLE !', '#fde047');
+        questSay('Second souffle : il ne reviendra pas !');
+        return;
+    }
     p.hammerTimer = 0;
     p.out = ADV_REVIVE;
     addFloatingText(p.x, p.y - 36, `${p.name} À TERRE`, TEAM_INFO[p.id - 1].color);
@@ -381,9 +414,33 @@ function questPow() {
     if (quest.boss) dazeBoss(quest.boss);
 }
 
+// A heart comes out of a pipe from time to time, as long as somebody is missing one
+function stepPickups() {
+    if (--quest.heartIn <= 0) {
+        quest.heartIn = ADV_HEART_EVERY;
+        if (!quest.pickups.length && standing().some((p) => p.hearts < quest.hearts)) {
+            const pipe = TOP_PIPES[Math.random() < 0.5 ? 0 : 1];
+            quest.pickups.push({ x: pipe.dir === 1 ? pipe.x + pipe.w - 10 : pipe.x - 12, y: pipe.y + 8, w: 24, h: 22, vx: pipe.dir * 2.2, vy: -4, life: 14 * 60 });
+            audio.pipe();
+        }
+    }
+    for (let i = quest.pickups.length - 1; i >= 0; i--) {
+        const h = quest.pickups[i];
+        moveCoin(h);
+        const who = standing().find((p) => p.hearts < quest.hearts && checkAABB(p, h));
+        if (who) {
+            who.hearts++;
+            audio.star();
+            addFloatingText(who.x, who.y - 24, '+1 ♥', '#fb7185');
+        }
+        if (who || --h.life <= 0) quest.pickups.splice(i, 1);
+    }
+}
+
 function questStep() {
     if (quest.ended || gameState !== 'playing') return;
     if (quest.messageTimer > 0) quest.messageTimer--;
+    if (quest.outro === 0) quest.time++;
     if (powBlock.charges === 0) {
         if (++quest.powWait >= 20 * 60) { powBlock.charges = 1; quest.powWait = 0; }
     }
@@ -395,11 +452,15 @@ function questStep() {
     });
     if (quest.outro > 0) {
         if (quest.boss) stepBoss();
-        if (--quest.outro === 0) endStage(true);
+        if (--quest.outro === 0) {
+            if (quest.rush.length) nextBoss();
+            else endStage(true);
+        }
         return;
     }
     if (quest.boss) stepBoss();
     stepShots();
+    stepPickups();
     if (quest.ended) return;
     const stage = quest.stage;
     if (stage.goal === 'purge' && quest.beaten >= stage.target) quest.outro = 60;
@@ -407,11 +468,23 @@ function questStep() {
     else if (stage.goal === 'survive' && --quest.left <= 0) quest.outro = 30;
 }
 
+// The rematch: the next boss comes in, and everybody gets one heart back
+function nextBoss() {
+    quest.boss = newBoss(quest.rush.shift(), advSave.humans === 2, quest.level);
+    players.forEach((p) => {
+        if (!(p.out > 0)) p.hearts = Math.min(quest.hearts, p.hearts + 1);
+        p.invulnTimer = Math.max(p.invulnTimer, 90);
+    });
+    questSay(`${quest.boss.def.name} arrive !`);
+}
+
 function endStage(won) {
     if (quest.ended) return;
     quest.ended = true;
     const i = quest.index;
-    const last = i === ADV_STAGES.length - 1;
+    const last = i === ADV_FINAL;
+    const rush = !!quest.stage.rush;
+    let stars = 0;
     const boss = quest.boss;
     quest.won = won;
     if (won) {
@@ -419,15 +492,21 @@ function endStage(won) {
         advSave = loadAdventure();
         advSave.open = Math.max(advSave.open, Math.min(ADV_STAGES.length - 1, i + 1));
         if (last) advSave.done = true;
+        // Three stars without a scratch, two with a few, one for getting through
+        stars = quest.hurt === 0 ? 3 : (quest.hurt <= 2 + (advSave.humans === 2 ? 1 : 0) ? 2 : 1);
+        const seconds = Math.max(1, Math.round(quest.time / 60));
+        advSave.stars[i] = Math.max(advSave.stars[i] | 0, stars);
+        advSave.times[i] = advSave.times[i] ? Math.min(advSave.times[i], seconds) : seconds;
         saveAdventure();
         const reached = i + 1;
-        if (Salle.best('aventure', reached)) announceRecords([`étape ${Math.floor(i / 3) + 1}-${i % 3 + 1} franchie`]);
+        Salle.best('aventure', reached);
+        announceRecords([`${starsText(stars).trim()} en ${formatTime(seconds)}`]);
     }
     endScreen(
-        won ? (last ? 'LA VILLE EST LIBRE !' : (boss ? `${boss.def.name} EST VAINCU !` : 'ÉTAPE FRANCHIE !')) : 'TOMBÉS AU COMBAT',
+        won ? (rush ? 'LA REVANCHE EST À VOUS !' : (last ? 'LA VILLE EST LIBRE !' : (boss ? `${boss.def.name} EST VAINCU !` : 'ÉTAPE FRANCHIE !'))) : 'TOMBÉS AU COMBAT',
         won ? 'text-amber-300' : 'text-rose-400',
         won ? quest.stage.name : 'Relevez-vous : l\'étape reprend du début.',
-        won && !last ? 'Étape suivante ➔' : null,
+        won && !rush ? (last ? 'La revanche des trois ➔' : 'Étape suivante ➔') : null,
         won ? 'Rejouer l\'étape ↻' : 'Réessayer ↻',
         'Carte de l\'aventure'
     );
@@ -542,6 +621,18 @@ function drawQuestObjects() {
             }
         }
     }
+    if (b && b.fury && b.state !== 'dead') glowDot(b.x + b.w / 2, b.y + b.h / 2, b.w, '#ef4444', 0.28);
+    quest.pickups.forEach((h) => {
+        if (h.life < 180 && Math.floor(h.life / 8) % 2 === 0) return;
+        const x = h.x + h.w / 2;
+        glowDot(x, h.y + h.h / 2, 26, '#fb7185', 0.45);
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.moveTo(x, h.y + h.h);
+        ctx.bezierCurveTo(x - 20, h.y + 10, x - 9, h.y - 6, x, h.y + 6);
+        ctx.bezierCurveTo(x + 9, h.y - 6, x + 20, h.y + 10, x, h.y + h.h);
+        ctx.fill();
+    });
     quest.shots.forEach((s) => {
         glowDot(s.x, s.y, s.r * 2.6, '#f97316', 0.55);
         ctx.fillStyle = '#f97316';
@@ -578,7 +669,7 @@ function drawQuestHUD() {
     ctx.textAlign = 'center';
     ctx.font = 'bold 10px "Press Start 2P", monospace';
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText(`${Math.floor(quest.index / 3) + 1}-${quest.index % 3 + 1} ${stage.boss ? BOSSES[stage.boss].name : stage.name.toUpperCase()}`, W / 2, 22);
+    ctx.fillText(`${Math.floor(quest.index / 3) + 1}-${quest.index % 3 + 1} ${quest.boss ? quest.boss.def.name : stage.name.toUpperCase()}`, W / 2, 22);
     ctx.font = 'bold 12px "Press Start 2P", monospace';
     if (quest.boss) {
         const b = quest.boss;

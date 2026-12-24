@@ -6,9 +6,11 @@
  * ============================================================================
  */
 const CUP_KEY = 'bataille-champions-tournoi-v1';
+const CUP_RUN_KEY = 'bataille-champions-tournoi-en-cours-v1'; // the tournament in progress
 const CUP_ROUNDS = ['Quart de finale', 'Demi-finale', 'Finale'];
 const CROWNS = 6;                       // the Champion's crowns: one falls with each coin his challenger takes
 const CHAMPION_HAMMER_EVERY = 18 * 60;  // he seizes the frantic hammer by himself
+const CHAMPION_FURY_EVERY = 12 * 60;  // down to half his crowns, he grows furious: faster, the hammer more often
 const CHAMPION_HERO = {
     id: 'champion', name: 'Champion du Colisée', role: 'Invaincu', desc: '', icon: '👑',
     primary: '#dc2626', secondary: '#7f1d1d', visor: '#fde047',
@@ -16,7 +18,8 @@ const CHAMPION_HERO = {
 };
 
 let cupMatch = null; // the tournament match on screen: { champion: bool, entrants: [left, right] }
-let cup = null;      // the tournament in progress (forgotten when the page is left)
+let cup = null;      // the tournament in progress, remembered in the browser
+const FURIOUS_HERO = { ...CHAMPION_HERO, id: 'champion-furieux', speed: 5.2, jumpForce: -13 };
 
 function loadCupSetup() {
     const setup = { humans: 1, heroes: [0, 1] };
@@ -32,6 +35,28 @@ function loadCupSetup() {
 let cupSetup = loadCupSetup();
 function saveCupSetup() {
     try { localStorage.setItem(CUP_KEY, JSON.stringify(cupSetup)); } catch (e) { /* storage unavailable */ }
+}
+
+function saveCup() {
+    try {
+        if (cup) localStorage.setItem(CUP_RUN_KEY, JSON.stringify(cup));
+        else localStorage.removeItem(CUP_RUN_KEY);
+    } catch (e) { /* storage unavailable */ }
+}
+// The bracket is compared by reference: after reading it back, winners point again to the fighters of their match
+function loadCup() {
+    try {
+        const o = JSON.parse(localStorage.getItem(CUP_RUN_KEY) || 'null');
+        if (!o || !Array.isArray(o.rounds) || !o.rounds.length || !Array.isArray(o.rounds[0]) || o.rounds[0].length !== 8) return null;
+        const same = (a, b) => a && b && a.name === b.name && a.hero === b.hero && a.skin === b.skin && a.human === b.human;
+        o.rounds.forEach((fighters, r) => {
+            fighters.forEach((x) => { x.hero = clampHero(x.hero); });
+            o.results[r] = (o.results[r] || []).map((w, m) => (w ? [fighters[m * 2], fighters[m * 2 + 1]].find((x) => same(x, w)) || null : w));
+            if (r + 1 < o.rounds.length) o.rounds[r + 1] = o.rounds[r + 1].map((x, k) => o.results[r][k] || x);
+        });
+        if (!['play', 'boss', 'won', 'out'].includes(o.stage)) return null;
+        return o;
+    } catch (e) { return null; }
 }
 
 // Eight fighters. The two players sit in opposite halves, so that they can only meet in the final.
@@ -97,6 +122,8 @@ function advanceCup() {
 }
 
 function renderCup() {
+    // A save code may have replaced the tournament since the page was loaded
+    cup = loadCup() || cup;
     const root = document.getElementById('cup-screen');
     keepFocus(root, () => {
         const setup = document.getElementById('cup-setup');
@@ -156,7 +183,8 @@ function renderCup() {
         } else if (cup.stage === 'boss') {
             note.textContent = `${cup.champion.name} remporte la finale. Reste le Champion du Colisée : ${CROWNS} couronnes, `
                 + 'et chaque pièce que vous prenez en fait tomber une. Les siennes lui en rendent une. '
-                + 'Les monstres ne le blessent que si vous les lui lancez. Il saisit seul le marteau frénétique.';
+                + 'Les monstres ne le blessent que si vous les lui lancez. Il saisit seul le marteau frénétique, '
+                + 'et à mi-couronnes il devient furieux.';
             go.textContent = 'DÉFIER LE CHAMPION !';
         } else if (cup.stage === 'won') {
             note.textContent = `${cup.champion.name} est le nouveau Champion du Colisée. Fortes fortuna adiuvat.`;
@@ -178,6 +206,7 @@ function cupGo() {
     if (!cup) {
         cup = drawCup();
         advanceCup();
+        saveCup();
         renderCup();
         Salle.firstGuide('tournoi', cupSteps());
     } else if (cup.stage === 'play') {
@@ -191,6 +220,7 @@ function cupGo() {
         startCupMatch([me, { name: 'CHAMPION', human: 0, hero: 2, skin: 0 }], true);
     } else {
         cup = null;
+        saveCup();
         renderCup();
     }
 }
@@ -219,6 +249,10 @@ function startCupMatch(pair, champion) {
         boss.hearts = CROWNS;
         boss.aiLevel = Math.max(2, Math.round(S.aiLevel));
     }
+    // The opponents get sharper round after round
+    const chosen = Math.round(S.aiLevel);
+    players.forEach((p) => { if (p.isAI && !p.boss) p.aiLevel = cup.round === 0 ? Math.max(1, chosen - 1) : chosen; });
+    if (champion) navFor(FURIOUS_HERO); // learnt before the match, not in the middle of it
     players.forEach((p) => {
         if (p.isAI) { p.nav = navFor(p.hero); p.navHero = p.hero; p.brain = newBrain(); }
     });
@@ -250,8 +284,17 @@ function championCoin(player) {
 // Called at each step of a tournament match
 function cupStep() {
     if (!cupMatch.champion || gameState !== 'playing') return;
+    const boss = players[1];
+    if (!cupMatch.fury && boss.hearts <= CROWNS / 2) {
+        cupMatch.fury = true;
+        boss.hero = FURIOUS_HERO;
+        cupMatch.hammerIn = Math.min(cupMatch.hammerIn, 90);
+        screenShake = 14;
+        audio.pow();
+        addFloatingText(W / 2 - 60, 130, 'LE CHAMPION EST FURIEUX !', '#f87171');
+    }
     if (--cupMatch.hammerIn <= 0) {
-        cupMatch.hammerIn = CHAMPION_HAMMER_EVERY;
+        cupMatch.hammerIn = cupMatch.fury ? CHAMPION_FURY_EVERY : CHAMPION_HAMMER_EVERY;
         players[1].hammerTimer = HAMMER_FRAMES;
         players[1].swingHit = [];
         audio.star();
@@ -287,6 +330,7 @@ function cupMatchOver(winner) {
         b.classList.toggle('hidden', !label);
         if (label) b.textContent = label;
     };
+    saveCup();
     show('btn-next-arena', next);
     show('btn-rematch', again);
     show('btn-back-setup', 'Tableau du tournoi');
@@ -305,6 +349,8 @@ function cupSteps() {
     ];
 }
 
+cup = loadCup();
+
 document.getElementById('btn-cup').onclick = () => { audio.coin(); openCup(); };
 document.getElementById('btn-cup-go').onclick = () => cupGo();
 document.getElementById('btn-cup-back').onclick = async () => {
@@ -314,5 +360,6 @@ document.getElementById('btn-cup-back').onclick = async () => {
         if (!yes) return;
     }
     cup = null;
+    saveCup();
     closeSubScreen();
 };

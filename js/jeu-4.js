@@ -991,6 +991,8 @@ function drawViewport(x0, y0, vw, vh, fx, fy, zoom, shakeX, shakeY) {
 }
 function renderFrame() {
     updateHeroScale();
+    // Two players on a touch screen: the second set of buttons comes out
+    document.body.classList.toggle('duo', !onlineRole && players.some((p) => !p.isAI && (teamMatch ? p.ctrl === 'j2' : p.id === 2)));
     const view = currentView();
     const sx = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
     const sy = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;

@@ -81,6 +81,9 @@ const bindTouch = (id, keyCode) => {
 bindTouch('touch-left', 'KeyA');
 bindTouch('touch-right', 'KeyD');
 bindTouch('touch-jump', 'Space');
+bindTouch('touch2-left', 'ArrowLeft');
+bindTouch('touch2-right', 'ArrowRight');
+bindTouch('touch2-jump', 'ArrowUp');
 
 /**
  * Création d'un joueur

@@ -206,7 +206,7 @@ function renderTeamSetup() {
         renderSettingsUI();
     })));
     document.getElementById('eq-controls').textContent =
-        'J1 : Q D, Z ou Espace, manette 1 ou boutons tactiles. J2 : flèches et Entrée, ou manette 2 (pas de tactile). ' +
+        'J1 : Q D, Z ou Espace, manette 1 ou boutons tactiles. J2 : flèches et Entrée, manette 2 ou boutons tactiles bordés de rouge. ' +
         (current.stun
             ? 'Attaquer : sautez sur la tête pour étourdir ; sur un adversaire déjà étourdi, un second saut le met K.O. (toucher un étourdi ne suffit plus). '
             : 'Attaquer : sautez sur la tête (K.O.), ou frappez sous la brique pour étourdir puis touchez. ') +

@@ -19,10 +19,11 @@ let salleSfx = null;
 
 const salleOptions = {
     id: SALLE_ID,
-    music: false, // the game has sound effects only
+    music: true, // original themes, in the adventure and against the Champion
     sfx: true,
     difficulty: true,
-    onVolume: ({ sfx }) => {
+    onVolume: ({ music, sfx }) => {
+        musicLevel = music / 0.8;
         audio.level = sfx / SALLE_SFX_DEFAULT;
         if (salleSfx !== null && sfx !== salleSfx) {
             if (sfx > 0) audio.setMuted(false);
@@ -85,7 +86,7 @@ const salleOptions = {
     canOpenByKey: () => !introActive && performance.now() - introEndedAt > 300 && !subScreen(),
     canOpenByPad: () => !introActive && performance.now() - introEndedAt > 300,
     button: { top: '10px', left: '10px', position: 'absolute' },
-    saveKeys: [SETTINGS_KEY, DISPLAY_KEY, SOUND_KEY, TEAM_KEY, CUP_KEY, ADV_KEY],
+    saveKeys: [SETTINGS_KEY, DISPLAY_KEY, SOUND_KEY, TEAM_KEY, CUP_KEY, CUP_RUN_KEY, ADV_KEY],
     records: recordRows,
     guide: () => guideSteps()
 };

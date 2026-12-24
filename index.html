@@ -23,7 +23,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Champions">
-    <link rel="stylesheet" href="css/tailwind.css?v=5.2.0">
+    <link rel="stylesheet" href="css/tailwind.css?v=5.3.0">
     <link rel="stylesheet" href="polices/polices.css">
     <style>
         body {
@@ -157,6 +157,9 @@
             #touch-bar button { pointer-events: auto; opacity: 0.55; height: 64px; }
             #touch-left, #touch-right { width: 76px; }
             #touch-jump { width: 120px; }
+            body.duo #touch-jump { width: 72px; }
+            body.duo #touch-left, body.duo #touch-right { width: 56px; }
+            #touch2 button { pointer-events: auto; opacity: 0.55; height: 64px; min-width: 56px; }
             canvas { width: min(100%, calc((100vh - 60px) * 1.5)); width: min(100%, calc((100dvh - 60px) * 1.5)); }
         }
         /* Focus visible (clavier, manette) */
@@ -166,6 +169,16 @@
         }
         body.no-kb .kb-help { display: none; }
         body.has-pad #touch-bar { display: none !important; }
+        /* Two players on one touch screen: J1 on the left (blue), J2 on the right (red) */
+        #touch2 { display: none; gap: 6px; }
+        #touch2 button { height: 48px; min-width: 44px; border: 2px solid #fb7185; border-radius: 12px; background: #1e293b; color: #fff; font: 700 16px Inter, sans-serif; touch-action: none; }
+        #touch2 #touch2-jump { min-width: 60px; background: #f59e0b; color: #020617; font: 11px 'Press Start 2P', monospace; }
+        #touch-bar button { touch-action: none; }
+        body.duo #touch2 { display: flex; }
+        body.duo #touch-bar { gap: 6px; }
+        body.duo #touch-left, body.duo #touch-right { width: 44px; border: 2px solid #38bdf8; }
+        body.duo #touch-bar > div:first-child { gap: 4px; }
+        body.duo #touch-jump { padding: 0 8px; margin-right: auto; }
 
         /* Intro : deux signatures, puis le menu (pur CSS : s'affiche sans attendre Tailwind) */
         #intro { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #0b0f19; cursor: pointer; transition: opacity .5s ease; }
@@ -436,7 +449,7 @@
         <!-- ÉCRAN DE L'AVENTURE -->
         <section id="adv-screen" class="parcours hidden" aria-label="Aventure">
             <h2>LA RECONQUÊTE</h2>
-            <p class="eq-note">J1 : Q D, Z ou Espace, manette 1 ou boutons tactiles. J2 : flèches et Entrée, ou manette 2.</p>
+            <p class="eq-note">J1 : Q D, Z ou Espace, manette 1 ou boutons tactiles. J2 : flèches et Entrée, manette 2 ou boutons tactiles bordés de rouge.</p>
             <div class="eq-row" id="adv-humans"></div>
             <div class="eq-teams" id="adv-heroes"></div>
             <h3>Difficulté</h3>
@@ -495,28 +508,34 @@
                         <button id="touch-right" class="w-14 h-12 rounded-xl bg-slate-800 active:bg-sky-600 font-bold text-lg border border-slate-600">▶</button>
                     </div>
                     <button id="touch-jump" class="px-6 h-12 rounded-xl bg-amber-500 active:bg-amber-400 text-slate-950 font-arcade text-xs">SAUT</button>
+                    <div id="touch2">
+                        <button id="touch2-jump" type="button" aria-label="Joueur 2 : sauter">SAUT</button>
+                        <button id="touch2-left" type="button" aria-label="Joueur 2 : gauche">◀</button>
+                        <button id="touch2-right" type="button" aria-label="Joueur 2 : droite">▶</button>
+                    </div>
                 </div>
             </div>
         </section>
 
     </main>
 
-    <footer id="version" class="text-[10px] text-slate-600 mt-2">Bataille des Champions - version 5.2.0 (24 décembre 2026)</footer>
+    <footer id="version" class="text-[10px] text-slate-600 mt-2">Bataille des Champions - version 5.3.0 (25 décembre 2026)</footer>
 
-    <script src="js/socle.js?v=5.2.0"></script>
-    <script src="js/jeu-1.js?v=5.2.0"></script>
-    <script src="js/jeu-2.js?v=5.2.0"></script>
-    <script src="js/jeu-3.js?v=5.2.0"></script>
-    <script src="js/jeu-4.js?v=5.2.0"></script>
-    <script src="js/jeu-5.js?v=5.2.0"></script>
-    <script src="js/records.js?v=5.2.0"></script>
-    <script src="js/equipes_ia.js?v=5.2.0"></script>
-    <script src="js/equipes.js?v=5.2.0"></script>
-    <script src="js/parcours.js?v=5.2.0"></script>
-    <script src="js/tournoi.js?v=5.2.0"></script>
-    <script src="js/aventure.js?v=5.2.0"></script>
-    <script src="js/guide.js?v=5.2.0"></script>
-    <script src="js/jeu-6.js?v=5.2.0"></script>
+    <script src="js/socle.js?v=5.3.0"></script>
+    <script src="js/jeu-1.js?v=5.3.0"></script>
+    <script src="js/jeu-2.js?v=5.3.0"></script>
+    <script src="js/jeu-3.js?v=5.3.0"></script>
+    <script src="js/jeu-4.js?v=5.3.0"></script>
+    <script src="js/jeu-5.js?v=5.3.0"></script>
+    <script src="js/records.js?v=5.3.0"></script>
+    <script src="js/equipes_ia.js?v=5.3.0"></script>
+    <script src="js/equipes.js?v=5.3.0"></script>
+    <script src="js/parcours.js?v=5.3.0"></script>
+    <script src="js/tournoi.js?v=5.3.0"></script>
+    <script src="js/aventure.js?v=5.3.0"></script>
+    <script src="js/musique.js?v=5.3.0"></script>
+    <script src="js/guide.js?v=5.3.0"></script>
+    <script src="js/jeu-6.js?v=5.3.0"></script>
     <script>
         // Enregistrement du service worker (jeu installable et utilisable hors ligne)
         if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
