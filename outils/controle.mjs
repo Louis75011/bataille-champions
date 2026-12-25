@@ -165,7 +165,11 @@ console.log('Points uniquement sur la piece, piece par un tuyau du haut');
   const idle = await page.evaluate(() => {
     startMatch(); players.forEach((p) => { p.hearts = 99; p.invulnTimer = 1e9; });
     coins = [];
-    for (let n = 0; n < 4000; n++) { enemies.forEach((e) => { e.state = 'walk'; }); stepSim(); }
+    // The frenzied hammer and the star beat monsters by themselves (and so release coins): none during this count
+    for (let n = 0; n < 4000; n++) {
+      hammers = []; stars = []; players.forEach((p) => { p.hammerTimer = 0; p.starTimer = 0; });
+      enemies.forEach((e) => { e.state = 'walk'; }); stepSim();
+    }
     return coins.length + ' pieces, scores ' + players.map((p) => p.score).join('/');
   });
   check(/^0 pieces/.test(idle), 'sans monstre vaincu, aucune piece ne tombe toute seule (' + idle + ')');
