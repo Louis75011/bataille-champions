@@ -18,6 +18,7 @@ Frappez le dessous des plateformes pour renverser les monstres, puis poussez-les
 - **Collision entre personnages** : case « Collision entre personnages » dans les réglages et dans le menu Pause (mémorisée). Désactivée, les héros se traversent : plus de rebond quand ils se percutent en duel, plus de poussée entre adversaires dans les modes en équipe.
 - Les pièces, les tortues et l'étoile concernent le duel (contre l'IA, à deux, en ligne) ; Défense de zone et Capture du drapeau gardent leur propre décompte.
 - Bruitages synthétisés en direct (Web Audio API), sans aucun fichier audio.
+- Une **bande-annonce** animée (bouton « 🎬 Bande-annonce » en haut) : les héros, les arènes, les boss, la course et les modes, dessinés par le code du jeu.
 - Contrôles tactiles sur téléphone, en portrait comme en paysage, pour un ou deux joueurs sur le même écran.
 - **Affichage** réglable (propre à chaque appareil) : arène entière (par défaut), vue rapprochée ×1,5, très proche ×2, ou **écran partagé** en duel local. Touche `V` pour changer de vue, touche `F` (ou bouton) pour le plein écran.
 - **Rendu graphique** à trois niveaux (propre à chaque appareil, touche `G` ou bouton « Rendu ») : **Années 90** (sobre, le rendu d'origine), **Poussé** (halos, accessoires des héros comme la baguette lumineuse du Mage de Jade, étoiles des monstres étourdis, traînées de glisse) et **Flamboyant** (cheveux de flamme de l'Éclaireur Carmin, étincelles, décor animé propre à chaque arène, vignettage). Ce n'est pas de la 3D : le même jeu en deux dimensions, plus ou moins paré.

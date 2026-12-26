@@ -18,6 +18,9 @@ const MUSIC_THEMES = {
     dragon: { root: 130.8, beat: 0.125, lead: 'sawtooth', drum: true,
         melody: [12, _, 7, _, 8, 7, 5, _, 3, 5, 7, _, 12, _, 14, _, 15, _, 14, 12, 8, _, 10, _, 12, 10, 8, 7, 8, 11, 12, _],
         bass: [0, 0, -4, -4, -7, -7, -5, -1] },
+    bande: { root: 174.6, beat: 0.13, lead: 'square', drum: true,
+        melody: [0, _, 4, 7, 12, _, 7, _, 9, _, 7, 4, 5, _, _, _, 2, _, 5, 9, 14, _, 12, _, 11, 9, 7, 11, 12, _, _, _],
+        bass: [0, 0, -3, -3, -7, -7, -5, -5] },
     champion: { root: 164.8, beat: 0.14, lead: 'square', drum: true,
         melody: [7, 7, _, 7, 12, _, 10, _, 7, _, 3, 5, 7, _, _, _, 8, 8, _, 8, 12, _, 15, _, 14, 12, 10, 8, 11, _, _, _],
         bass: [0, 0, -2, -2, -4, -4, -5, -5] }
@@ -30,6 +33,7 @@ let musicNext = 0;
 
 // Which theme the moment calls for, if any
 function musicWanted() {
+    if (typeof trailer !== 'undefined' && trailer) return 'bande';
     if (gameState !== 'playing') return null;
     if (race) return 'marche';
     if (quest) return quest.boss && quest.boss.state !== 'dead' ? quest.boss.kind : 'marche';

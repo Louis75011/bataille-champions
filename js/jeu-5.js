@@ -242,6 +242,10 @@ setInterval(() => {
         Object.keys(padHold).forEach((d) => { padHold[d] = null; });
     } else if (introActive) {
         if (st.any && !padPrev.any) endIntro();
+    } else if (typeof trailer !== 'undefined' && trailer) {
+        // A: next scene, B or Start: close
+        if (st.a && !padPrev.a) trailerNext();
+        else if ((st.b && !padPrev.b) || (st.start && !padPrev.start)) closeTrailer();
     } else if (gameState !== 'playing') {
         const pressedA = st.a && !padPrev.a;
         const pressedDir = Object.keys(PAD_DIRS).some((d) => st[d] && !padPrev[d]);

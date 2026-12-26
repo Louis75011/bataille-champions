@@ -17,6 +17,8 @@ const gameLevel = () => LEVEL_BY_AI[Math.round(localSettings().aiLevel)] || 'nor
 let salleSyncing = false;
 let salleSfx = null;
 
+document.getElementById('btn-trailer').onclick = () => { audio.bump(); openTrailer(); };
+
 const salleOptions = {
     id: SALLE_ID,
     music: true, // original themes, in the adventure and against the Champion
@@ -83,8 +85,8 @@ const salleOptions = {
     canTitle: () => gameState !== 'menu',
     onLeave: () => leaveOnline(),
     leaveWarning: 'La manche en cours (scores, cœurs) n\'est pas sauvegardée et sera perdue ; un duel en ligne sera coupé.\nVos réglages, l\'affichage, le son et les records restent mémorisés.',
-    canOpenByKey: () => !introActive && performance.now() - introEndedAt > 300 && !subScreen(),
-    canOpenByPad: () => !introActive && performance.now() - introEndedAt > 300,
+    canOpenByKey: () => !trailer && !introActive && performance.now() - introEndedAt > 300 && !subScreen(),
+    canOpenByPad: () => !trailer && !introActive && performance.now() - introEndedAt > 300,
     button: { top: '10px', left: '10px', position: 'absolute' },
     saveKeys: [SETTINGS_KEY, DISPLAY_KEY, SOUND_KEY, TEAM_KEY, CUP_KEY, CUP_RUN_KEY, ADV_KEY],
     records: recordRows,
