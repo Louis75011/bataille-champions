@@ -200,6 +200,71 @@ const HEROES = [
         jumpForce: -12.0,
         bumpRadius: 42,
         icon: '🏹'
+    },
+    {
+        id: 'lancelin',
+        name: 'Lancelin des Bois',
+        role: 'Lame & écu',
+        desc: 'Capuche, épée et bouclier : le héros des vieilles quêtes.',
+        primary: '#4ade80',
+        secondary: '#14532d',
+        visor: '#fde047',
+        speed: 4.4,
+        jumpForce: -12.1,
+        bumpRadius: 56,
+        icon: '🗡️'
+    },
+    {
+        id: 'sentinelle',
+        name: 'Sentinelle des Astres',
+        role: 'Armure',
+        desc: 'Scaphandre d’un autre siècle : lourd mais frappe large.',
+        primary: '#fb923c',
+        secondary: '#9a3412',
+        visor: '#4ade80',
+        speed: 4.0,
+        jumpForce: -11.8,
+        bumpRadius: 62,
+        icon: '🚀'
+    },
+    {
+        id: 'tancrede',
+        name: 'Frère Tancrède',
+        role: 'Poings',
+        desc: 'Moine lutteur au bandeau rouge, vif et précis.',
+        primary: '#f1f5f9',
+        secondary: '#b91c1c',
+        visor: '#fde68a',
+        speed: 4.9,
+        jumpForce: -12.0,
+        bumpRadius: 40,
+        icon: '🥋'
+    },
+    {
+        id: 'veloce',
+        name: 'Messire Véloce',
+        role: 'Course',
+        desc: 'Coursier à houppe : personne ne file plus vite.',
+        primary: '#3b82f6',
+        secondary: '#1e3a8a',
+        visor: '#fecaca',
+        speed: 5.8,
+        jumpForce: -11.7,
+        bumpRadius: 36,
+        icon: '💨'
+    },
+    {
+        id: 'gaspard',
+        name: 'Maître Gaspard',
+        role: 'Artisan',
+        desc: 'Béret, moustache et salopette : saute comme au bon vieux temps.',
+        primary: '#ef4444',
+        secondary: '#1e40af',
+        visor: '#fde68a',
+        speed: 4.4,
+        jumpForce: -12.6,
+        bumpRadius: 48,
+        icon: '🔧'
     }
 ];
 
@@ -224,7 +289,7 @@ const LEVELS = [
         id: 'egouts',
         name: '1. Égouts Classiques',
         badge: 'Standard',
-        desc: 'Adhérence parfaite et disposition classique à 3 étages.',
+        desc: 'Adhérence parfaite, quatre étages reliés d\'un saut.',
         bgTop: '#090d16',
         bgBottom: '#111827',
         brickColor: '#2563eb',
@@ -236,17 +301,15 @@ const LEVELS = [
         accel: 0.95,
         spawnInterval: 290,
         maxEnemies: 5,
+        powY: 466,
         platforms: [
-            // Étage supérieur (gauche et droite)
-            { x: 0, y: 205, w: 360, h: 24 },
-            { x: 600, y: 205, w: 360, h: 24 },
-            // Étage intermédiaire (centre et bords)
-            { x: 250, y: 315, w: 460, h: 24 },
-            { x: 0, y: 360, w: 150, h: 24 },
-            { x: 810, y: 360, w: 150, h: 24 },
-            // Étage inférieur
-            { x: 0, y: 470, w: 340, h: 24 },
-            { x: 620, y: 470, w: 340, h: 24 }
+            // Quatre étages à 100 px d'écart : chacun s'atteint d'un saut depuis celui du dessous
+            { x: 350, y: 188, w: 260, h: 24 },
+            { x: 0, y: 284, w: 300, h: 24 },
+            { x: 660, y: 284, w: 300, h: 24 },
+            { x: 330, y: 384, w: 300, h: 24 },
+            { x: 0, y: 484, w: 290, h: 24 },
+            { x: 670, y: 484, w: 290, h: 24 }
         ]
     },
     {
@@ -388,15 +451,97 @@ const LEVELS = [
             { x: 200, y: 480, w: 160, h: 24 },
             { x: 600, y: 480, w: 160, h: 24 }
         ]
+    },
+    {
+        id: 'aqueduc',
+        name: '7. Aqueduc des Césars',
+        badge: 'Arches',
+        desc: 'Trois piliers au ras du sol, deux galeries et le canal en haut.',
+        bgTop: '#1e3a5f',
+        bgBottom: '#2b1d14',
+        brickColor: '#b08968',
+        brickHighlight: '#e6ccb2',
+        brickShadow: '#6f4e37',
+        pipeColor: '#1d4e89',
+        pipeHighlight: '#90caf9',
+        friction: 0.82,
+        accel: 0.95,
+        spawnInterval: 250,
+        maxEnemies: 6,
+        powY: 466,
+        platforms: [
+            { x: 0, y: 484, w: 220, h: 24 },
+            { x: 370, y: 484, w: 220, h: 24 },
+            { x: 740, y: 484, w: 220, h: 24 },
+            { x: 150, y: 384, w: 180, h: 24 },
+            { x: 630, y: 384, w: 180, h: 24 },
+            { x: 330, y: 286, w: 300, h: 24 },
+            { x: 0, y: 190, w: 240, h: 24 },
+            { x: 720, y: 190, w: 240, h: 24 }
+        ]
+    },
+    {
+        id: 'cloitre',
+        name: '8. Cloître de Nuit',
+        badge: 'Feutré',
+        desc: 'Sous la lune de l’abbaye : des paliers courts et réguliers.',
+        bgTop: '#0b1033',
+        bgBottom: '#161225',
+        brickColor: '#64748b',
+        brickHighlight: '#cbd5e1',
+        brickShadow: '#334155',
+        pipeColor: '#4c1d95',
+        pipeHighlight: '#a78bfa',
+        friction: 0.8,
+        accel: 1.0,
+        spawnInterval: 250,
+        maxEnemies: 6,
+        powY: 466,
+        platforms: [
+            { x: 120, y: 486, w: 240, h: 24 },
+            { x: 600, y: 486, w: 240, h: 24 },
+            { x: 0, y: 388, w: 150, h: 24 },
+            { x: 400, y: 388, w: 160, h: 24 },
+            { x: 810, y: 388, w: 150, h: 24 },
+            { x: 180, y: 290, w: 200, h: 24 },
+            { x: 580, y: 290, w: 200, h: 24 },
+            { x: 400, y: 195, w: 160, h: 24 }
+        ]
+    },
+    {
+        id: 'rempart',
+        name: '9. Remparts du Port',
+        badge: 'Embruns',
+        desc: 'Créneaux face à la mer, pavés mouillés un peu glissants.',
+        bgTop: '#0c4a6e',
+        bgBottom: '#082032',
+        brickColor: '#94a3b8',
+        brickHighlight: '#e2e8f0',
+        brickShadow: '#475569',
+        pipeColor: '#7c2d12',
+        pipeHighlight: '#fdba74',
+        friction: 0.9,
+        accel: 0.7,
+        spawnInterval: 250,
+        maxEnemies: 6,
+        powY: 466,
+        platforms: [
+            { x: 0, y: 482, w: 300, h: 24 },
+            { x: 660, y: 482, w: 300, h: 24 },
+            { x: 340, y: 382, w: 280, h: 24 },
+            { x: 80, y: 284, w: 220, h: 24 },
+            { x: 660, y: 284, w: 220, h: 24 },
+            { x: 370, y: 186, w: 220, h: 24 }
+        ]
     }
 ];
 
 // Ambiance du décor (particules du rendu flamboyant), portée par le fond choisi
-const AMBIENTS = { egouts: 'dust', glace: 'snow', forge: 'ember', orbite: 'stars', canopee: 'leaves', sables: 'sand' };
-LEVELS.forEach((l) => { l.ambient = AMBIENTS[l.id] || 'dust'; });
+const AMBIENTS = { egouts: 'dust', glace: 'snow', forge: 'ember', orbite: 'stars', canopee: 'leaves', sables: 'sand', aqueduc: 'dust', cloitre: 'stars', rempart: 'snow' };
+LEVELS.forEach((l) => { l.ambient = AMBIENTS[l.id] || 'dust'; l.backdrop = l.id; });
 
 // Le fond (couleurs des briques, des tuyaux, du décor) se choisit indépendamment de la disposition
-const THEME_KEYS = ['bgTop', 'bgBottom', 'brickColor', 'brickHighlight', 'brickShadow', 'pipeColor', 'pipeHighlight', 'ambient'];
+const THEME_KEYS = ['bgTop', 'bgBottom', 'brickColor', 'brickHighlight', 'brickShadow', 'pipeColor', 'pipeHighlight', 'ambient', 'backdrop'];
 function buildLevel(idx, themeIdx) {
     const base = LEVELS[idx];
     if (themeIdx < 0 || !LEVELS[themeIdx] || themeIdx === idx) return base;

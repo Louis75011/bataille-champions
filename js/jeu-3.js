@@ -4,7 +4,7 @@
  * ============================================================================
  */
 const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d'); // swapped for a moment to draw the pictures of the menus
 
 const W = 960;
 const H = 640;
@@ -156,7 +156,7 @@ function startMatch() {
 
     powBlock = {
         x: W / 2 - 26,
-        y: 420,
+        y: currentLevel.powY || 420,
         w: 52,
         h: 34,
         charges: S.pow,
@@ -1360,6 +1360,7 @@ function drawBackgroundAndArena() {
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
     }
 
+    drawBackdrop(currentLevel.backdrop);
     if (DISP.gfx >= 2) drawAmbient();
 
     // Sol principal pavé

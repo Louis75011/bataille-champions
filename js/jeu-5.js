@@ -671,7 +671,7 @@ function startGuestMatch(m) {
     particles = [];
     floatingTexts = [];
     brickBumps = [];
-    powBlock = { x: W / 2 - 26, y: 420, w: 52, h: 34, charges: S.pow, bumpTimer: 0 };
+    powBlock = { x: W / 2 - 26, y: currentLevel.powY || 420, w: 52, h: 34, charges: S.pow, bumpTimer: 0 };
     frameCount = 0;
     screenShake = 0;
     lastTs = 0;

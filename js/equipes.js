@@ -160,7 +160,11 @@ function renderTeamSetup() {
     document.getElementById('eq-mode-desc').textContent = current.desc;
     fill('eq-formats', [1, 2].map((n) => chip('format-' + n, `${n} contre ${n}`, teamSetup.format === n, () => { teamSetup.format = n; })));
     const arenas = [...LEVELS.map((l, i) => [i, l.name.replace(/^\d+\.\s*/, '')]), [-1, '🎲 Au hasard']];
-    fill('eq-levels', arenas.map(([i, name]) => chip('level-' + i, name, teamSetup.level === i, () => { teamSetup.level = i; })));
+    fill('eq-levels', arenas.map(([i, name]) => {
+        const b = chip('level-' + i, name, teamSetup.level === i, () => { teamSetup.level = i; });
+        if (i >= 0) b.prepend(arenaPicture(i, -1, 'vignette-mini'));
+        return b;
+    }));
 
     const teams = document.getElementById('eq-teams');
     teams.textContent = '';
@@ -189,11 +193,12 @@ function renderTeamSetup() {
             const next = chip(`next-${i}`, '▶', false, turn(1));
             next.setAttribute('aria-label', 'Héros suivant');
             const name = document.createElement('span');
+            const face = heroPortrait(slot.hero, 0, 'portrait portrait-small');
             name.textContent = `${HEROES[slot.hero].icon} ${HEROES[slot.hero].name}`;
             const role = document.createElement('small');
             role.textContent = HEROES[slot.hero].role;
             name.appendChild(role);
-            line.append(prev, name, next);
+            line.append(prev, face, name, next);
             row.append(who, line);
             box.appendChild(row);
         });
@@ -338,7 +343,7 @@ function startTeamMatch() {
     currentLevel = buildLevel(currentLevelIndex, themeIdx);
     GRAVITY = 0.52 * S.gravity * (currentLevel.gravity || 1);
     // The POW block stays solid and recharges, so that the routes of the arena never change
-    powBlock = { x: W / 2 - 26, y: 420, w: 52, h: 34, charges: S.pow > 0 ? 1 : 0, bumpTimer: 0, solid: S.pow > 0 };
+    powBlock = { x: W / 2 - 26, y: currentLevel.powY || 420, w: 52, h: 34, charges: S.pow > 0 ? 1 : 0, bumpTimer: 0, solid: S.pow > 0 };
     enemies = [];
     coins = [];
     stars = [];

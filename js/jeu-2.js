@@ -163,6 +163,7 @@ function heroCard(hero, idx, selected, selClass, badgeColor, locked, onPick) {
         <div class="font-bold text-xs text-white leading-tight">${hero.name}</div>
         <div class="text-[11px] text-slate-400 mt-1 leading-snug">${hero.desc}</div>
     `;
+    card.prepend(heroPortrait(idx, 0));
     card.onclick = () => {
         if (locked) return;
         audio.coin();
@@ -201,6 +202,7 @@ function renderThemeRow(locked) {
             on ? 'border-amber-400 bg-amber-950/40 text-amber-200' : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-500'
         } ${locked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`;
         b.textContent = label;
+        if (idx >= 0) b.prepend(arenaPicture(idx, -1, 'vignette-mini'));
         b.onclick = () => {
             if (locked) return;
             selectedThemeIndex = idx;
@@ -282,6 +284,7 @@ function renderSetupUI() {
             </div>
             <p class="text-xs text-slate-400 leading-snug">${desc}</p>
         `;
+        if (idx >= 0) card.prepend(arenaPicture(idx, selectedThemeIndex >= 0 ? selectedThemeIndex : -1));
         card.onclick = () => {
             if (guest) return;
             selectedLevelIndex = idx;

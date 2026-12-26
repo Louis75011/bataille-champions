@@ -61,7 +61,7 @@ function heroPicker(prefix, label, color, index, change) {
     const role = document.createElement('small');
     role.textContent = HEROES[index].role;
     name.appendChild(role);
-    line.append(prev, name, next);
+    line.append(prev, heroPortrait(index, 0, 'portrait portrait-small'), name, next);
     box.append(title, line);
     return box;
 }
@@ -93,7 +93,7 @@ function prepareArena(levelIdx, themeIdx) {
     particles = [];
     floatingTexts = [];
     brickBumps = [];
-    powBlock = { x: W / 2 - 26, y: 420, w: 52, h: 34, charges: S.pow, bumpTimer: 0 };
+    powBlock = { x: W / 2 - 26, y: currentLevel.powY || 420, w: 52, h: 34, charges: S.pow, bumpTimer: 0 };
 }
 function runArena() {
     frameCount = 0;

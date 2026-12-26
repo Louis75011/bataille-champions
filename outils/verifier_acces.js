@@ -8,7 +8,7 @@
  * Sort avec le code 1 si une plateforme reste inaccessible : à relancer à chaque changement d'arène ou de héros.
  *
  *   node outils/verifier_acces.js                     tout vérifier (quelques dizaines de secondes, en parallèle)
- *   node outils/verifier_acces.js --level 1 --hero 0  un seul couple arène (0 à 5) et héros (0 à 6)
+ *   node outils/verifier_acces.js --level 1 --hero 0  un seul couple arène (0 à 8) et héros (0 à 11)
  *   node outils/verifier_acces.js --settings arcade   un seul jeu de réglages
  */
 'use strict';

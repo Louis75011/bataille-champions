@@ -19,15 +19,15 @@ const ADV_FINAL = 8;          // the dragon: the city is free
 const ADV_HEART_EVERY = 20 * 60; // a heart comes out of a pipe when someone is hurt
 const ADV_STAGES = [
     { name: 'La descente', arena: 0, goal: 'purge', target: 6, max: 3 },
-    { name: 'Le denier des égouts', arena: 0, goal: 'coins', target: 6, max: 4 },
+    { name: 'Le denier de l\'aqueduc', arena: 6, goal: 'coins', target: 6, max: 4 },
     { name: 'Gorgulus, le singe du beffroi', arena: 0, boss: 'singe', max: 0 },
     { name: 'Le pont de glace', arena: 1, goal: 'survive', target: 60, max: 4 },
     { name: 'La forge', arena: 2, goal: 'purge', target: 10, max: 5 },
     { name: 'Basilic, le roi lézard', arena: 2, boss: 'lezard', max: 2 },
-    { name: 'La canopée', arena: 4, goal: 'coins', target: 9, max: 5 },
+    { name: 'Le cloître de nuit', arena: 7, goal: 'coins', target: 9, max: 5 },
     { name: 'La citadelle', arena: 5, goal: 'purge', target: 12, max: 5 },
     { name: 'Ignivolus, le dragon d\'airain', arena: 5, theme: 3, boss: 'dragon', max: 1 },
-    { name: 'La revanche des trois', arena: 4, theme: 3, boss: 'singe', rush: ['lezard', 'dragon'], max: 1 }
+    { name: 'La revanche des trois', arena: 8, boss: 'singe', rush: ['lezard', 'dragon'], max: 1 }
 ];
 const BOSSES = {
     singe: { name: 'GORGULUS', hp: 4, w: 70, h: 62, hopEvery: 6 * 60, hint: 'Renvoyez-lui ses tonneaux : frappez dessous, puis poussez !' },
@@ -115,6 +115,7 @@ function renderAdventure() {
             });
             map.appendChild(col);
         });
+        document.getElementById('adv-preview').replaceChildren(stagePicture(ADV_STAGES[advStage]));
         document.getElementById('adv-goal').textContent = goalText(ADV_STAGES[advStage])
             + (advSave.times[advStage] ? ` Meilleur temps : ${formatTime(advSave.times[advStage])}.` : '')
             + (advSave.done ? ' Aventure accomplie.' : '');
@@ -142,7 +143,7 @@ function startStage(index = advStage) {
     advStage = index;
     prepareArena(stage.arena, stage.theme === undefined ? stage.arena : stage.theme);
     const level = Math.round(S.aiLevel);
-    powBlock = { x: W / 2 - 26, y: 420, w: 52, h: 34, charges: 1, bumpTimer: 0, solid: true };
+    powBlock = { x: W / 2 - 26, y: currentLevel.powY || 420, w: 52, h: 34, charges: 1, bumpTimer: 0, solid: true };
     const hearts = ADV_HEARTS[level];
     const duo = advSave.humans === 2;
     players = [];

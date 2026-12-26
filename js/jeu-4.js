@@ -64,6 +64,36 @@ function heroBack(p, look, lvl, t) {
         ctx.fillStyle = look.visor;
         ctx.fillRect(-16, -18, 2, 5);
         ctx.fillRect(-12, -18, 2, 5);
+    } else if (id === 'lancelin') {
+        // Sword across the back, hilt over the shoulder
+        ctx.save();
+        ctx.translate(-9, 4);
+        ctx.rotate(-0.55);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(-2, -24, 4, 30);
+        ctx.fillStyle = look.visor;
+        ctx.fillRect(-6, -28, 12, 3);
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillRect(-2, -36, 4, 9);
+        ctx.restore();
+    } else if (id === 'tancrede') {
+        // Loose ends of the headband
+        const w = Math.sin(t * 8) * 2;
+        ctx.fillStyle = look.secondary;
+        ctx.fillRect(-22, -18 + w, 11, 3);
+        ctx.fillRect(-20, -13 - w, 9, 3);
+    } else if (id === 'veloce') {
+        // Swept-back crest
+        ctx.fillStyle = look.primary;
+        [-22, -15, -8].forEach((y, i) => {
+            ctx.beginPath();
+            ctx.moveTo(-9, y - 4); ctx.lineTo(-26 + i * 2, y + 1); ctx.lineTo(-9, y + 4);
+            ctx.closePath();
+            ctx.fill();
+        });
+    } else if (id === 'sentinelle') {
+        ctx.fillStyle = look.secondary;
+        ctx.fillRect(-18, -12, 7, 16);
     } else if (id === 'argent') {
         ctx.save();
         ctx.translate(-9, 4);
@@ -160,6 +190,43 @@ function heroFront(p, look, lvl, t) {
             glowDot(27, -2, 10, look.primary, 0.55 + 0.2 * Math.cos(t * 5));
         }
         ctx.restore();
+    } else if (id === 'lancelin') {
+        // Round wooden shield with a cross
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath(); ctx.arc(10, 3, 8.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = look.visor;
+        ctx.fillRect(9, -3, 2.4, 12);
+        ctx.fillRect(4, 1, 12, 2.4);
+    } else if (id === 'sentinelle') {
+        // Round shoulder plates and the arm cannon
+        ctx.fillStyle = look.primary;
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(-9, -6, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = look.secondary;
+        ctx.fillRect(6, -1, 14, 9);
+        ctx.fillStyle = look.visor;
+        ctx.fillRect(18, 1, 3, 5);
+        if (lvl >= 2) glowDot(21, 3.5, 9, look.visor, 0.5 + 0.2 * Math.sin(t * 6));
+    } else if (id === 'tancrede') {
+        ctx.fillStyle = look.secondary;
+        ctx.fillRect(-11, 5, 22, 4);
+        ctx.fillStyle = '#fde7c8';
+        ctx.beginPath(); ctx.arc(14, 2, 4.5, 0, Math.PI * 2); ctx.fill();
+    } else if (id === 'veloce') {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-11, -1, 22, 3);
+    } else if (id === 'gaspard') {
+        ctx.fillStyle = look.secondary;
+        ctx.fillRect(-11, 2, 22, 10);
+        ctx.fillRect(-8, -7, 4, 10);
+        ctx.fillRect(4, -7, 4, 10);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-7, 2, 2.5, 2.5);
+        ctx.fillRect(5, 2, 2.5, 2.5);
     } else if (id === 'archer') {
         ctx.fillStyle = look.visor;
         ctx.fillRect(-7, -28, 3, 8);
@@ -342,6 +409,63 @@ function drawFace(p, look, expr) {
         ctx.fillRect(1.5, -11, 3, 1);
         ctx.fillRect(7.5, -11, 3, 1);
         drawMouth(4, -9, 4.5, expr);
+    } else if (id === 'lancelin') {
+        // Long pointed hood, fair forelock
+        ctx.fillStyle = look.secondary;
+        ctx.beginPath();
+        ctx.moveTo(-12, -19); ctx.lineTo(13, -20); ctx.lineTo(4, -29); ctx.lineTo(-22, -17); ctx.lineTo(-12, -13);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fde7c8';
+        ctx.fillRect(-1, -18.5, 13, 11);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-1, -19.5, 13, 3);
+        ctx.fillRect(-1, -17, 3, 6);
+        drawEye(4.5, -14, 3, expr);
+        drawEye(9.5, -14, 3, expr);
+        drawMouth(4.5, -9.5, 5, expr);
+    } else if (id === 'sentinelle') {
+        // Round helmet with a wide visor
+        ctx.fillStyle = look.primary;
+        ctx.beginPath(); ctx.arc(0, -15, 12.5, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = FACE_INK;
+        ctx.beginPath(); ctx.roundRect(-2, -20, 15, 10, 4); ctx.fill();
+        ctx.fillStyle = look.visor;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath(); ctx.roundRect(-1, -19, 13, 8, 3); ctx.fill();
+        ctx.globalAlpha = 1;
+        drawEye(3.5, -15, 3, expr);
+        drawEye(8.8, -15, 3, expr);
+    } else if (id === 'tancrede') {
+        ctx.fillStyle = '#fde7c8';
+        ctx.fillRect(-11, -20, 23, 13);
+        ctx.fillStyle = '#44403c';
+        ctx.fillRect(-12, -23, 24, 5);
+        ctx.fillStyle = look.secondary;
+        ctx.fillRect(-12, -19, 24, 3.5);
+        ctx.fillStyle = FACE_INK;
+        ctx.fillRect(2, -15.5, 10, 1.4);
+        drawEye(4.5, -12.8, 3, expr);
+        drawEye(9.5, -12.8, 3, expr);
+        drawMouth(4.5, -9, 5, expr);
+    } else if (id === 'veloce') {
+        ctx.fillStyle = '#fde7c8';
+        ctx.beginPath(); ctx.ellipse(7, -11, 7, 5, 0, 0, Math.PI * 2); ctx.fill();
+        drawEye(4, -16, 4.4, expr);
+        drawEye(10, -16, 4.4, expr);
+        drawMouth(5, -10, 5, expr);
+    } else if (id === 'gaspard') {
+        ctx.fillStyle = '#fde7c8';
+        ctx.fillRect(-4, -19, 16, 12);
+        ctx.fillStyle = look.secondary;
+        ctx.beginPath(); ctx.ellipse(-1, -21, 14, 5.5, -0.12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(-2, -28, 3, 3);
+        drawEye(4, -15, 3.2, expr);
+        drawEye(9.5, -15, 3.2, expr);
+        ctx.fillStyle = '#e7a977';
+        ctx.beginPath(); ctx.arc(12.5, -12, 2.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#44403c';
+        ctx.beginPath(); ctx.ellipse(9, -9.3, 7, 2.6, 0.08, 0, Math.PI * 2); ctx.fill();
     } else {
         ctx.fillStyle = look.visor;
         ctx.fillRect(2, -16, 10, 5);
@@ -405,6 +529,7 @@ function drawHero(p) {
 
     ctx.restore();
 
+    if (p.portrait) return; // a picture for the menus: no hammer, no badge
     drawHeroHammer(p);
     // Badge joueur au-dessus de la tête
     if (teamMatch) { drawTeamBadge(p); return; }
