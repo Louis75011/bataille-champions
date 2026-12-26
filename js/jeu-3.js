@@ -120,6 +120,7 @@ function createPlayer(id, heroIndex, startX, facing, skin = 0) {
  * Initialisation d'une partie
  */
 function startMatch() {
+    race = null;
     if (selectedMode === 'online' && !(onlineRole === 'host' && net.ready())) {
         setOnlineStatus("Aucun invité connecté : partagez le code pour lancer le duel.");
         return;

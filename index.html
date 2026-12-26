@@ -23,7 +23,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Champions">
-    <link rel="stylesheet" href="css/tailwind.css?v=5.4.0">
+    <link rel="stylesheet" href="css/tailwind.css?v=5.5.0">
     <link rel="stylesheet" href="polices/polices.css">
     <style>
         body {
@@ -120,6 +120,7 @@
         #runs-entry button:hover { border-color: #fbbf24; }
         #runs-entry button:disabled { opacity: .45; cursor: not-allowed; }
         .parcours .hidden { display: none; }
+        #teams-screen .hidden { display: none; }
         /* Pictures of the heroes and arenas, drawn by js/apercus.js */
         .portrait { display: block; width: 72px; height: 72px; margin: 0 auto 4px; }
         .portrait-small { width: 56px; height: 56px; margin: 0; flex: none; }
@@ -296,7 +297,7 @@
 
             <!-- Modes en équipe (local) -->
             <div id="team-entry">
-                <div class="te-title">MODES EN ÉQUIPE : 2 CLASSIQUES, 5 NOUVEAUX</div>
+                <div class="te-title">MODES EN ÉQUIPE : 2 CLASSIQUES, 6 NOUVEAUX</div>
                 <!-- Boutons créés par js/equipes.js à partir de TEAM_MODES -->
                 <div class="te-grid"></div>
                 <p id="team-entry-note"></p>
@@ -420,7 +421,8 @@
             <div class="eq-row" id="eq-modes"></div>
             <p class="eq-note" id="eq-mode-desc" style="margin-top:8px"></p>
             <div class="eq-row" id="eq-formats"></div>
-            <h3>Arène</h3>
+            <div id="eq-race"></div>
+            <h3 id="eq-levels-title">Arène</h3>
             <div class="eq-row" id="eq-levels"></div>
             <div class="eq-teams" id="eq-teams"></div>
             <h3>Difficulté de l'IA</h3>
@@ -526,24 +528,25 @@
 
     </main>
 
-    <footer id="version" class="text-[10px] text-slate-600 mt-2">Bataille des Champions - version 5.4.0 (26 décembre 2026)</footer>
+    <footer id="version" class="text-[10px] text-slate-600 mt-2">Bataille des Champions - version 5.5.0 (26 décembre 2026)</footer>
 
-    <script src="js/socle.js?v=5.4.0"></script>
-    <script src="js/jeu-1.js?v=5.4.0"></script>
-    <script src="js/apercus.js?v=5.4.0"></script>
-    <script src="js/jeu-2.js?v=5.4.0"></script>
-    <script src="js/jeu-3.js?v=5.4.0"></script>
-    <script src="js/jeu-4.js?v=5.4.0"></script>
-    <script src="js/jeu-5.js?v=5.4.0"></script>
-    <script src="js/records.js?v=5.4.0"></script>
-    <script src="js/equipes_ia.js?v=5.4.0"></script>
-    <script src="js/equipes.js?v=5.4.0"></script>
-    <script src="js/parcours.js?v=5.4.0"></script>
-    <script src="js/tournoi.js?v=5.4.0"></script>
-    <script src="js/aventure.js?v=5.4.0"></script>
-    <script src="js/musique.js?v=5.4.0"></script>
-    <script src="js/guide.js?v=5.4.0"></script>
-    <script src="js/jeu-6.js?v=5.4.0"></script>
+    <script src="js/socle.js?v=5.5.0"></script>
+    <script src="js/jeu-1.js?v=5.5.0"></script>
+    <script src="js/apercus.js?v=5.5.0"></script>
+    <script src="js/jeu-2.js?v=5.5.0"></script>
+    <script src="js/jeu-3.js?v=5.5.0"></script>
+    <script src="js/jeu-4.js?v=5.5.0"></script>
+    <script src="js/jeu-5.js?v=5.5.0"></script>
+    <script src="js/records.js?v=5.5.0"></script>
+    <script src="js/equipes_ia.js?v=5.5.0"></script>
+    <script src="js/course.js?v=5.5.0"></script>
+    <script src="js/equipes.js?v=5.5.0"></script>
+    <script src="js/parcours.js?v=5.5.0"></script>
+    <script src="js/tournoi.js?v=5.5.0"></script>
+    <script src="js/aventure.js?v=5.5.0"></script>
+    <script src="js/musique.js?v=5.5.0"></script>
+    <script src="js/guide.js?v=5.5.0"></script>
+    <script src="js/jeu-6.js?v=5.5.0"></script>
     <script>
         // Enregistrement du service worker (jeu installable et utilisable hors ligne)
         if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

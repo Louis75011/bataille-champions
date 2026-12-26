@@ -31,6 +31,7 @@ let musicNext = 0;
 // Which theme the moment calls for, if any
 function musicWanted() {
     if (gameState !== 'playing') return null;
+    if (race) return 'marche';
     if (quest) return quest.boss && quest.boss.state !== 'dead' ? quest.boss.kind : 'marche';
     return cupMatch && cupMatch.champion ? 'champion' : null;
 }

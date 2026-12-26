@@ -3,7 +3,7 @@
   "titre": "Bataille des Champions",
   "simili": "Simili du mode Bataille de Super Mario, sur Super Nintendo",
   "url": "https://bataille-champions.vercel.app",
-  "version": "5.4.0",
+  "version": "5.5.0",
   "versionDans": [
     "index.html",
     "sw.js"

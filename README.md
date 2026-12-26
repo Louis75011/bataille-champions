@@ -56,6 +56,8 @@ Ils se choisissent dans l'écran de préparation (groupe « Nouveaux modes »), 
 - L'**IA** suit la difficulté choisie (Facile, Normal, Difficile) ; à deux, elle se répartit les rôles.
 - En vue rapprochée, une flèche indique la zone, les drapeaux, la mallette, la télécommande, la console ou le monstre-capsule hors de l'écran.
 
+**Course au drapeau** (sixième des nouveaux modes) : une longue piste à parcourir, et la première équipe qui touche le drapeau gagne la manche (au bout de 3 minutes, la plus avancée). Deux pistes traversent les arènes du jeu, la Voie des Cités et la Voie des Cimes, avec leur décor, la glace et la faible pesanteur ; trois longueurs de piste tirée au sort. Au choix : le sens (droite, gauche ou hasard), 1 à 3 manches gagnantes, plus ou moins de monstres. Une chute renvoie au dernier fanion ; sauter sur un monstre donne de l'élan ; les caisses frappées par dessous offrent élan, étoile ou foudre, les meilleurs bonus allant aux retardataires. Les héros courent presque à la même allure. À deux sur le même écran, l'image se partage en deux moitiés. Code : `js/course.js`, contrôle : `node outils/controle_course.mjs`.
+
 Le code est dans `js/equipes.js` (règles, préparation, dessin) et `js/equipes_ia.js` (l'IA apprend au lancement les sauts possibles de chaque héros en rejouant la vraie physique du jeu).
 
 ## Aventure : la Reconquête (version 5.2)

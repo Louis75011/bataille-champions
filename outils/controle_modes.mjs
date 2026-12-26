@@ -96,7 +96,7 @@ console.log('Version, titre et ecran de choix des modes');
   check(srcs.length >= 10 && srcs.every((s) => s.includes('?v=' + VERSION)), 'tous les scripts portent ?v=' + VERSION);
   check(await page.evaluate(() => document.querySelector('link[href*="tailwind"]').getAttribute('href').includes('v=')), 'la feuille de style porte ?v=' + VERSION);
   const title = await page.evaluate(() => Array.from(document.querySelectorAll('#team-entry button')).map((b) => b.dataset.teamMode + ':' + b.querySelector('span').childNodes[0].textContent));
-  check(title.length === 7 && title[0].startsWith('zone') && title[1].startsWith('flag'), 'le titre propose 7 boutons de mode, les classiques d\'abord (' + title.join(', ') + ')');
+  check(title.length === 8 && title[0].startsWith('zone') && title[1].startsWith('flag'), 'le titre propose 8 boutons de mode, les classiques d\'abord (' + title.join(', ') + ')');
   await page.evaluate(() => openTeamSetup('hacker'));
   const ui = await page.evaluate(() => ({
     cards: Array.from(document.querySelectorAll('#eq-modes .eq-mode')).map((c) => c.dataset.k + '|' + c.querySelector('b').textContent + '|' + c.querySelector('small').textContent.length),
@@ -106,7 +106,7 @@ console.log('Version, titre et ecran de choix des modes');
     controls: document.getElementById('eq-controls').textContent,
     noTiret: !/[–—]/.test(document.getElementById('teams-screen').textContent + document.getElementById('team-entry').textContent)
   }));
-  check(ui.cards.length === 7 && ui.cards.every((c) => Number(c.split('|')[2]) > 10), '7 cartes de mode avec nom et courte description');
+  check(ui.cards.length === 8 && ui.cards.every((c) => Number(c.split('|')[2]) > 10), '8 cartes de mode avec nom et courte description');
   check(ui.groups.length === 2 && /classiques/.test(ui.groups[0]) && /Nouveaux/.test(ui.groups[1]), 'deux groupes : classiques, puis nouveaux modes');
   check(ui.on === 'mode-hacker' && /télécommande/i.test(ui.desc) && /étourdir/.test(ui.controls), 'la carte choisie est marquee, sa description et la regle d\'etourdissement s\'affichent');
   check(ui.noTiret, 'aucun tiret long dans les textes des ecrans de modes');

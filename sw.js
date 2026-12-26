@@ -4,7 +4,7 @@
  * - PeerJS (duel en ligne) : mis en cache à la première utilisation.
  * Pour forcer une mise à jour chez tous les joueurs, incrémenter VERSION.
  */
-const VERSION = 'v5.4.0';
+const VERSION = 'v5.5.0';
 const CACHE = `champions-${VERSION}`;
 const CACHEABLE_HOSTS = ['unpkg.com'];
 const SHELL = [
@@ -21,6 +21,7 @@ const SHELL = [
   'js/records.js',
   'js/equipes_ia.js',
   'js/equipes.js',
+  'js/course.js',
   'js/guide.js',
   'js/parcours.js',
   'js/tournoi.js',

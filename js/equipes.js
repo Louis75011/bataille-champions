@@ -69,6 +69,11 @@ const TEAM_MODES = {
         name: 'Décapsuleur', icon: '🍾', kind: 'cap', stun: true, hammer: true, coins: true, target: 15, seconds: 210,
         short: 'Le monstre-capsule vaut un bouchon de 5',
         desc: 'Un gros monstre-capsule sort d\'un tuyau : trois coups sous sa brique le retournent, un coup de pied fait sauter son bouchon, une grosse pièce de 5 points. Les autres monstres laissent une pièce de 1 point. Seules les pièces rapportent. Un saut sur la tête étourdit ; sur un étourdi, il met K.O. Premier à 15, ou le meilleur score après 3 minutes 30.'
+    },
+    course: {
+        name: 'Course au drapeau', icon: '🏁', kind: 'race', stun: true,
+        short: 'Plusieurs écrans, le premier au drapeau',
+        desc: 'Une longue piste à traverser, à travers les arènes du jeu. La première équipe qui touche le drapeau gagne la manche ; au bout de 3 minutes, la plus avancée. Une chute renvoie au dernier fanion. Sautez sur un monstre pour prendre de l\'élan, sur un rival pour l\'étourdir, et frappez les caisses par dessous : élan, étoile ou foudre.'
     }
 };
 const CLASSIC_MODES = ['zone', 'flag'];
@@ -85,6 +90,7 @@ function loadTeamSetup() {
         if (o && typeof o === 'object') {
             if (TEAM_MODES[o.mode]) setup.mode = o.mode;
             setup.format = o.format === 2 ? 2 : 1;
+            setup.race = raceDefaults(o.race);
             setup.level = Math.max(-1, Math.min(LEVELS.length - 1, o.level | 0));
             const taken = new Set();
             setup.slots.forEach((slot, i) => {
@@ -135,7 +141,7 @@ function renderTeamSetup() {
     const modes = document.getElementById('eq-modes');
     modes.textContent = '';
     [['Modes classiques : le saut sur la tête met K.O.', (id) => CLASSIC_MODES.includes(id)],
-        ['Nouveaux modes : le saut sur la tête étourdit, le marteau frénétique rôde', (id) => !CLASSIC_MODES.includes(id)]].forEach(([title, test]) => {
+        ['Nouveaux modes : le saut sur la tête étourdit', (id) => !CLASSIC_MODES.includes(id)]].forEach(([title, test]) => {
         const label = document.createElement('div');
         label.className = 'eq-group';
         label.textContent = title;
@@ -160,6 +166,25 @@ function renderTeamSetup() {
     document.getElementById('eq-mode-desc').textContent = current.desc;
     fill('eq-formats', [1, 2].map((n) => chip('format-' + n, `${n} contre ${n}`, teamSetup.format === n, () => { teamSetup.format = n; })));
     const arenas = [...LEVELS.map((l, i) => [i, l.name.replace(/^\d+\.\s*/, '')]), [-1, '🎲 Au hasard']];
+    // The race has its own choices; its decor follows the track, not the arena
+    const racing = current.kind === 'race';
+    ['eq-levels', 'eq-levels-title'].forEach((id) => document.getElementById(id).classList.toggle('hidden', racing));
+    const raceBox = document.getElementById('eq-race');
+    raceBox.textContent = '';
+    if (racing) {
+        const opts = teamSetup.race = raceDefaults(teamSetup.race);
+        [['Piste', 'track', Object.keys(RACE_TRACKS).map((k) => [k, RACE_TRACKS[k].name])],
+            ['Sens de la course', 'dir', [1, -1, 0].map((k) => [k, RACE_DIRS[k]])],
+            ['Manches', 'rounds', [1, 2, 3].map((k) => [k, RACE_ROUNDS[k]])],
+            ['Monstres', 'monsters', [0, 1, 2].map((k) => [k, RACE_MONSTERS[k]])]].forEach(([title, key, choices]) => {
+            const h = document.createElement('h3');
+            h.textContent = title;
+            const row = document.createElement('div');
+            row.className = 'eq-row';
+            choices.forEach(([v, label]) => row.appendChild(chip(`race-${key}-${v}`, label, opts[key] === v, () => { opts[key] = v; })));
+            raceBox.append(h, row);
+        });
+    }
     fill('eq-levels', arenas.map(([i, name]) => {
         const b = chip('level-' + i, name, teamSetup.level === i, () => { teamSetup.level = i; });
         if (i >= 0) b.prepend(arenaPicture(i, -1, 'vignette-mini'));
@@ -212,10 +237,12 @@ function renderTeamSetup() {
     })));
     document.getElementById('eq-controls').textContent =
         'J1 : Q D, Z ou Espace, manette 1 ou boutons tactiles. J2 : flèches et Entrée, manette 2 ou boutons tactiles bordés de rouge. ' +
-        (current.stun
+        (current.kind === 'race'
+            ? 'À deux sur le même écran, l\'image se partage en deux moitiés. Au bout du temps, la course revient au plus avancé.'
+            : (current.stun
             ? 'Attaquer : sautez sur la tête pour étourdir ; sur un adversaire déjà étourdi, un second saut le met K.O. (toucher un étourdi ne suffit plus). '
             : 'Attaquer : sautez sur la tête (K.O.), ou frappez sous la brique pour étourdir puis touchez. ') +
-        'Égalité au temps : une minute de plus, le prochain point gagne, sinon match nul.';
+        'Égalité au temps : une minute de plus, le prochain point gagne, sinon match nul.');
 
     if (focused && keyboardFocus) {
         const again = document.querySelector(`#teams-screen [data-k="${focused}"]`);
@@ -336,6 +363,8 @@ function placeFighter(p) {
 
 function startTeamMatch() {
     if (onlineRole) return;
+    if (teamSetup.mode === 'course') { startRace(); return; }
+    race = null;
     audio.init();
     const cfg = teamSetup;
     currentLevelIndex = cfg.level < 0 ? Math.floor(Math.random() * LEVELS.length) : cfg.level;

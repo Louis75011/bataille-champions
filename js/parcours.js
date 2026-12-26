@@ -81,6 +81,7 @@ function prepareArena(levelIdx, themeIdx) {
     teamMatch = null;
     cupMatch = null;
     quest = null;
+    race = null;
     resetRecordRound();
     currentLevelIndex = levelIdx;
     currentLevel = buildLevel(levelIdx, themeIdx);

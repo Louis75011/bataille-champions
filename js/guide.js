@@ -281,7 +281,16 @@ function teamSetupSteps() {
 }
 
 // "Comment jouer" of the pause menu: the bubbles of the screen the player is on
+function raceSteps() {
+    return [
+        { title: 'La course au drapeau', text: 'Traversez la piste : la première équipe qui touche le drapeau à damier gagne la manche. La carte en haut montre où en est chacun.' },
+        { title: 'En chemin', text: 'Une chute renvoie au dernier fanion. Sauter sur un monstre donne de l\'élan, le toucher de côté fait trébucher.' },
+        { title: 'Les caisses', text: 'Frappez-les par dessous : élan, étoile ou foudre contre les rivaux. Les derniers reçoivent les plus beaux cadeaux.' }
+    ];
+}
+
 function guideSteps() {
+    if (race) return raceSteps();
     if (gameState === 'playing') return quest ? questSteps() : matchSteps();
     if (teamSetupOpen()) return teamSetupSteps();
     if (subScreen()) return subScreen().id === 'cup-screen' ? cupSteps() : ADV_STORY[0];

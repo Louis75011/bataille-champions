@@ -1117,7 +1117,8 @@ function drawViewport(x0, y0, vw, vh, fx, fy, zoom, shakeX, shakeY) {
 function renderFrame() {
     updateHeroScale();
     // Two players on a touch screen: the second set of buttons comes out
-    document.body.classList.toggle('duo', !onlineRole && players.some((p) => !p.isAI && (teamMatch ? p.ctrl === 'j2' : p.id === 2)));
+    document.body.classList.toggle('duo', !onlineRole && players.some((p) => !p.isAI && (teamMatch || race ? p.ctrl === 'j2' : p.id === 2)));
+    if (race) { drawRace(); return; }
     const view = currentView();
     const sx = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
     const sy = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
@@ -1188,6 +1189,7 @@ function stepSim() {
         return;
     }
     frameCount++;
+    if (race) { raceStep(); snapDirty = true; return; }
     trackRecordRound();
 
     // Apparition périodique des ennemis (selon les réglages) ; fewer monsters in team modes.
@@ -1271,7 +1273,7 @@ document.getElementById('btn-start-match').onclick = startMatch;
 document.getElementById('btn-rematch').onclick = () => {
     if (quest) startStage(quest.index);
     else if (cupMatch) cupGo();
-    else if (teamMatch) startTeamMatch();
+    else if (teamMatch || race) startTeamMatch();
     else startMatch();
 };
 
@@ -1293,6 +1295,7 @@ const returnToSetup = (fromPeer) => {
     evQueue = [];
     gameState = 'menu';
     teamMatch = null;
+    race = null;
     cupMatch = null;
     quest = null;
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
@@ -1307,7 +1310,7 @@ const returnToSetup = (fromPeer) => {
 document.getElementById('btn-back-setup').onclick = () => {
     if (quest) { backToAdventure(); return; }
     if (cupMatch) { backToCup(); return; }
-    const team = !!teamMatch;
+    const team = !!(teamMatch || race);
     returnToSetup();
     if (team) openTeamSetup();
 };
